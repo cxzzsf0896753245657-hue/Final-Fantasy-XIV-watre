@@ -268,6 +268,7 @@ window.UI_ACTIONS = {
     a199: function (event) { numSpinnerStep('cfg-level',-1,1,145) },
     a200: function (event) { craftToggleMkt() },
     a201: function (event) { craftSetMktWorld(this.value) },
+    a210: function (event) { craftSetBasis(this.value) },
     a202: function (event) { event.stopPropagation(); openNameEdit(this) },
     a203: function (event) { nameEditSetFlag(this) },
     a204: function (event) { nameEditSetNote(this) },
@@ -3004,6 +3005,13 @@ window.UI_ACTIONS = {
         .craft-inv-pu.na, .craft-inv-pt.na, body.light-mode .craft-inv-pu.na, body.light-mode .craft-inv-pt.na { color: #888; font-weight: 500; font-size: 11.5px; }
         .craft-inv-pw { white-space: nowrap; font-size: 11.5px; color: #999; padding-left: 5px !important; padding-right: 0 !important; }
         body.light-mode .craft-inv-pw { color: #666; }
+        .craft-inv-pw b { font-weight: 600; color: #d9b65e; margin-right: 2px; }
+        body.light-mode .craft-inv-pw b { color: #8a5a00; }
+        .craft-inv-pu .pu-w { margin-left: 3px; font-size: 10.5px; font-weight: 500; color: #999; }
+        body.light-mode .craft-inv-pu .pu-w { color: #666; }
+        @container (max-width: 380px) { .craft-inv-pu .pu-w { display: none; } }
+        .craft-mkt-on .craft-mat-col:first-child .craft-inv-name { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.25; }   /* 欄位太窄：伺服器名稱只放在提示裡 */
+        @container (max-width: 420px) { .craft-inv-pw .pw-w { display: none; } .craft-inv-pw { padding-left: 2px !important; } }
         .craft-inv-th-pw { text-align: left !important; font-size: 11px !important; padding-left: 6px !important; }
         /* 繁中服多一欄「最低」：名稱太長時換行（價格仍在同一列），欄距縮小 */
         .craft-mat-cols.craft-mkt-dc .craft-inv-name { white-space: normal; line-height: 1.25; word-break: keep-all; }
@@ -8435,7 +8443,7 @@ window.showConfirm = showConfirm;
     const smPrice = {};   // `${world}|${id}` → { med, n, min, max, low? } 或 { none: true } 或 { err: true }
     const smPriceLoading = new Set();
     // 價格存在本機 1 小時：重新整理、切換分頁都不用再等；超過 1 小時先顯示舊價格，同時在背景更新
-    const MKT_CACHE_KEY = 'sub_mkt_cache', MKT_FRESH = 3600e3, MKT_KEEP = 24 * 3600e3;
+    const MKT_CACHE_KEY = 'sub_mkt_cache2', MKT_FRESH = 3600e3, MKT_KEEP = 24 * 3600e3;
     const smPriceAt = {};   // 同上的 key → 取得時間
     try {
         const c = JSON.parse(localStorage.getItem(MKT_CACHE_KEY) || '{}'), now = Date.now();
@@ -8457,7 +8465,7 @@ window.showConfirm = showConfirm;
         if (!p) return `<span class="sm-pr ld" data-pid="${id}">…</span>`;
         if (p.err) return `<span class="sm-pr na" data-pid="${id}" title="價格讀取失敗">?</span>`;
         if (p.none) return `<span class="sm-pr na" data-pid="${id}" title="最近 7 天沒有成交">無成交</span>`;
-        const low = p.low ? `\n最便宜的伺服器：${p.low.w}（中位數 ${p.low.med.toLocaleString()} gil，${p.low.n} 筆；不算低於整體中位數一成的成交）` : '';
+        const low = p.ask ? `\n目前上架最便宜：${p.ask.w ? p.ask.w + ' ' : ''}${p.ask.price.toLocaleString()} gil（${p.ask.q} 個）` : '';
         return `<span class="sm-pr" data-pid="${id}" title="${smMktWorld === '陸行鳥' ? '繁中服' : smMktWorld}・最近 7 天成交 ${p.n} 筆，中位數單價 ${p.med.toLocaleString()} gil（最低 ${p.min.toLocaleString()}、最高 ${p.max.toLocaleString()}）${low}">${p.med.toLocaleString()}<small>${p.low ? escapeHtml(SM_WORLD_ABBR[p.low.w] || p.low.w) : p.n + '筆'}</small></span>`;
     }
     // 價格更新後，海圖設定與配件製作都重畫價格
@@ -8492,9 +8500,14 @@ window.showConfirm = showConfirm;
         const median = a => a[Math.floor((a.length - 1) / 2)];
         const runChunk = async chunk => {
             try {
+                // 同時查目前上架中最便宜的掛單（繁中服會帶伺服器名稱），給「市場最低價」用
+                const lstP = fetch(`https://universalis.app/api/v2/${encodeURIComponent(world)}/${chunk.join(',')}?listings=5&entries=0&fields=items.itemID%2Citems.listings.pricePerUnit%2Citems.listings.worldName%2Citems.listings.quantity%2CitemID%2Clistings.pricePerUnit%2Clistings.worldName%2Clistings.quantity`)
+                        .then(r => r.ok ? r.json() : null).catch(() => null);
                 const r = await fetch(`https://universalis.app/api/v2/history/${encodeURIComponent(world)}/${chunk.join(',')}?entriesWithin=604800&entriesToReturn=999`);
                 if (!r.ok) throw new Error(r.status);
                 const d = await r.json();
+                const ld = await lstP;
+                const lItems = ld ? (ld.items || (ld.itemID ? { [ld.itemID]: ld } : {})) : {};
                 const items = d.items || (d.itemID ? { [d.itemID]: d } : {});
                 const at = Date.now();
                 chunk.forEach(id => {
@@ -8509,6 +8522,12 @@ window.showConfirm = showConfirm;
                         let best = null;
                         Object.entries(byW).forEach(([w, a]) => { a.sort((x, y) => x - y); const m = median(a); if (!best || m < best.med || (m === best.med && a.length > best.n)) best = { w, med: m, n: a.length }; });
                         if (best) p.low = best;
+                    }
+                    // 目前上架最便宜（排除低於成交中位數一成的異常掛單）
+                    if (lItems[id]) {
+                        const floor = p.med ? p.med / 10 : 0;
+                        const L = (lItems[id].listings || []).filter(x => x.pricePerUnit > 0 && x.pricePerUnit >= floor).sort((a, b) => a.pricePerUnit - b.pricePerUnit)[0];
+                        if (L) p.ask = { w: L.worldName, price: L.pricePerUnit, q: L.quantity };
                     }
                     smPrice[world + '|' + id] = p;
                     smPriceAt[world + '|' + id] = at;
@@ -9868,14 +9887,14 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         }).join('');
 
         const tableHead = `<thead><tr>
-            <th class="craft-inv-th-name"></th>${craftMktOn ? `<th class="craft-inv-th-pu">單價</th><th class="craft-inv-th-pt" title="缺少數量 × 單價">總價</th>${craftMktWorld === '陸行鳥' ? '<th class="craft-inv-th-pw" title="繁中服各伺服器 7 天成交中位數最便宜的">最低</th>' : ''}` : ''}
+            <th class="craft-inv-th-name"></th>${craftMktOn ? `<th class="craft-inv-th-pu">單價</th><th class="craft-inv-th-pt" title="缺少數量 × 單價">總價</th>${craftMktWorld === '陸行鳥' ? `<th class="craft-inv-th-pw" title="${craftPriceBasis === 'ask' ? '目前上架最便宜的伺服器' : '各伺服器 7 天成交中位數最便宜的'}">最低</th>` : ''}` : ''}
             <th class="craft-inv-th-check" title="全部完成">✓</th>
             <th class="craft-inv-th-owned">數量</th>
             <th class="craft-inv-th-target">目標</th>
             <th class="craft-inv-th-short">缺少</th>
         </tr></thead>`;
         const tableHead4 = `<thead><tr>
-            <th class="craft-inv-th-name"></th>${craftMktOn ? `<th class="craft-inv-th-pu">單價</th><th class="craft-inv-th-pt" title="缺少數量 × 單價">總價</th>${craftMktWorld === '陸行鳥' ? '<th class="craft-inv-th-pw" title="繁中服各伺服器 7 天成交中位數最便宜的">最低</th>' : ''}` : ''}
+            <th class="craft-inv-th-name"></th>${craftMktOn ? `<th class="craft-inv-th-pu">單價</th><th class="craft-inv-th-pt" title="缺少數量 × 單價">總價</th>${craftMktWorld === '陸行鳥' ? `<th class="craft-inv-th-pw" title="${craftPriceBasis === 'ask' ? '目前上架最便宜的伺服器' : '各伺服器 7 天成交中位數最便宜的'}">最低</th>` : ''}` : ''}
             <th class="craft-inv-th-check" title="全部完成">✓</th>
             <th class="craft-inv-th-owned">數量</th>
             <th class="craft-inv-th-short">缺少</th>
@@ -9886,7 +9905,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
                 <div class="craft-mkt">
                     <span class="craft-group-label">市場估算價格</span>
                     <button type="button" class="lp-switch" role="switch" aria-checked="${craftMktOn}" aria-label="市場估算價格" data-on-click="a200"><span></span></button>
-                    ${craftMktOn ? `<select aria-label="市場伺服器" data-on-change="a201">${SM_MKT_WORLDS.map(w => `<option value="${w}"${w === craftMktWorld ? ' selected' : ''}>${w === '陸行鳥' ? '繁中服' : w}</option>`).join('')}</select><span class="craft-mkt-note">最近 7 天成交中位數</span>` : ''}
+                    ${craftMktOn ? `<select aria-label="市場伺服器" data-on-change="a201">${SM_MKT_WORLDS.map(w => `<option value="${w}"${w === craftMktWorld ? ' selected' : ''}>${w === '陸行鳥' ? '繁中服' : w}</option>`).join('')}</select><select aria-label="價格依據" data-on-change="a210"><option value="med"${craftPriceBasis === 'med' ? ' selected' : ''}>最近 7 天中位數</option><option value="ask"${craftPriceBasis === 'ask' ? ' selected' : ''}>市場最低價</option></select>` : ''}
                 </div>
                 <span class="craft-group-label">素材分類</span>
                 <div class="fleet-layout-toggle craft-group-toggle" role="group" aria-label="素材分類方式">
@@ -9931,26 +9950,40 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         craftRefreshGridHighlight();
 
         // ── 分類展開／收合事件綁定 ──
+        // 收合狀態記在 _craftCollapsed，切換伺服器、價格依據或重新計算後維持原樣
+        const catKey = row => (row.closest('[data-cost-col]')?.dataset.costCol || '') + '|' + row.dataset.cat;
+        const setCollapsed = (row, on) => {
+            row.classList.toggle('collapsed', on);
+            const arrowEl = row.querySelector('.craft-cat-arrow');
+            if (arrowEl) arrowEl.textContent = on ? '＋' : '－';
+            let sibling = row.nextElementSibling;
+            while (sibling && !sibling.classList.contains('craft-inv-cat-row')) {
+                sibling.classList.toggle('craft-inv-item-hidden', on);
+                sibling = sibling.nextElementSibling;
+            }
+        };
         box.querySelectorAll('.craft-inv-cat-row').forEach(catRow => {
+            if (_craftCollapsed.has(catKey(catRow))) setCollapsed(catRow, true);
             catRow.addEventListener('click', function() {
-                const isCollapsed = this.classList.toggle('collapsed');
-                const arrowEl = this.querySelector('.craft-cat-arrow');
-                if (arrowEl) arrowEl.textContent = isCollapsed ? '＋' : '－';
-                let sibling = this.nextElementSibling;
-                while (sibling && !sibling.classList.contains('craft-inv-cat-row')) {
-                    sibling.classList.toggle('craft-inv-item-hidden', isCollapsed);
-                    sibling = sibling.nextElementSibling;
-                }
+                const on = !this.classList.contains('collapsed');
+                setCollapsed(this, on);
+                if (on) _craftCollapsed.add(catKey(this)); else _craftCollapsed.delete(catKey(this));
+                try { localStorage.setItem('sub_craft_collapsed', JSON.stringify([..._craftCollapsed])); } catch (e) {}
             });
         });
+        // 手機版：維持目前看的那一欄
+        if (_craftMobIdx) { const t = box.querySelectorAll('.craft-mob-tab')[_craftMobIdx]; if (t) craftMobTab(t, _craftMobIdx); }
 
         // ── 計算並更新分類/欄位計數 ──
         craftUpdateColCounts(box);
         craftMktLoad();
     }
 
+    var _craftCollapsed = (() => { try { return new Set(JSON.parse(localStorage.getItem('sub_craft_collapsed') || '[]')); } catch (e) { return new Set(); } })();
+    var _craftMobIdx = 0;
     // ── 手機版製作 Tab 切換 ──
     window.craftMobTab = function(btn, idx) {
+        _craftMobIdx = idx;
         const wrap = btn.closest('.craft-mat-cols-wrap');
         wrap.querySelectorAll('.craft-mob-tab').forEach((t,i) => t.classList.toggle('active', i===idx));
         wrap.querySelectorAll('.craft-mat-col').forEach((c,i) => c.classList.toggle('mob-col-active', i===idx));
@@ -9998,6 +10031,13 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
 
     // ── 配件製作：市場估算價格（Universalis 最近 7 天成交中位數；伺服器自己選，和海圖設定分開，只共用價格快取）──
     const CRAFT_MKT_KEY = 'sub_craft_mkt', CRAFT_MKT_WORLD_KEY = 'sub_craft_mkt_world';
+    // 價格依據：med＝最近 7 天成交中位數；ask＝目前上架最低價
+    const CRAFT_BASIS_KEY = 'sub_craft_mkt_basis';
+    var craftPriceBasis = (() => { try { return localStorage.getItem(CRAFT_BASIS_KEY) === 'ask' ? 'ask' : 'med'; } catch (e) { return 'med'; } })();
+    function craftUnitOf(p) { if (!p || p.err) return null; return craftPriceBasis === 'ask' ? (p.ask ? p.ask.price : null) : (p.none ? null : p.med); }
+    function craftSetBasis(v) {
+        craftMktSwap(() => { craftPriceBasis = v === 'ask' ? 'ask' : 'med'; try { localStorage.setItem(CRAFT_BASIS_KEY, craftPriceBasis); } catch (e) {} });
+    }
     var craftMktWorld = (() => { try { const w = localStorage.getItem(CRAFT_MKT_WORLD_KEY); return SM_MKT_WORLDS.includes(w) ? w : '陸行鳥'; } catch (e) { return '陸行鳥'; } })();
     let craftMktOn = (() => { try { return localStorage.getItem(CRAFT_MKT_KEY) === '1'; } catch (e) { return false; } })();
     function craftItemId(name) { return (SUB_DATA.CRAFT_ITEM_ID || {})[name]; }
@@ -10110,10 +10150,15 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         const p = smPrice[craftMktWorld + '|' + id];
         if (!p) return cells('…', '', true).replace('class="craft-inv-pu na"', 'class="craft-inv-pu na mk-wait"');
         if (p.err) return cells('?', '', true, '價格讀取失敗');
-        if (p.none) return cells('無成交', '', true, '最近 7 天沒有成交');
-        const w = craftMktWorld === '陸行鳥' ? '繁中服' : craftMktWorld;
-        const title = `${w}・最近 7 天成交 ${p.n} 筆，中位數單價 ${p.med.toLocaleString()} gil（最低 ${p.min.toLocaleString()}、最高 ${p.max.toLocaleString()}）${short ? `\n缺少 ${short} × ${p.med.toLocaleString()} ＝ ${(short * p.med).toLocaleString()} gil` : ''}${p.low ? `\n最便宜的伺服器：${p.low.w}（中位數 ${p.low.med.toLocaleString()} gil，${p.low.n} 筆；不算低於整體中位數一成的成交）` : ''}`;
-        return cells(p.med.toLocaleString(), short ? (short * p.med).toLocaleString() : '—', false, title, p.low ? escapeHtml(ab(p.low.w)) : '');
+        const w = dc ? '繁中服' : craftMktWorld;
+        const medT = p.none ? `${w}・最近 7 天沒有成交` : `${w}・最近 7 天成交 ${p.n} 筆，中位數 ${p.med.toLocaleString()} gil（最低 ${p.min.toLocaleString()}、最高 ${p.max.toLocaleString()}）`;
+        const askT = p.ask ? `目前上架最低：${dc ? p.ask.w + ' ' : ''}${p.ask.price.toLocaleString()} gil（${p.ask.q} 個）` : '目前沒有上架';
+        const u = craftUnitOf(p);
+        if (u == null) return craftPriceBasis === 'ask' ? cells('無上架', '', true, askT + '\n' + medT) : cells('無成交', '', true, medT + '\n' + askT);
+        const title = (craftPriceBasis === 'ask' ? askT + '\n' + medT : medT + '\n' + askT) + (short ? `\n缺少 ${short} × ${u.toLocaleString()} ＝ ${(short * u).toLocaleString()} gil` : '');
+        const lowW = craftPriceBasis === 'ask' ? (p.ask && p.ask.w) : (p.low && p.low.w);
+        const lowT = craftPriceBasis === 'med' && p.low ? `\n成交中位數最便宜的伺服器：${p.low.w}（${p.low.med.toLocaleString()} gil，${p.low.n} 筆）` : '';
+        return cells(u.toLocaleString(), short ? (short * u).toLocaleString() : '—', false, title + lowT, lowW ? escapeHtml(ab(lowW)) : '');
     }
     // 把一列的兩個價格欄換成最新內容
     function craftSetRowPrice(r, short) {
@@ -10238,10 +10283,11 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
                 if (!craftItemId(n) || craftTradeOf(n) !== 'market') { miss++; return; }
                 const p = craftPriceOf(n);
                 if (!p) { wait++; return; }
-                if (p.none || p.err) { miss++; return; }
-                sum += short * p.med;
+                const u = craftUnitOf(p);
+                if (u == null) { miss++; return; }
+                sum += short * u;
             });
-            out.title = '缺少的部分估價：缺少數量 × 最近 7 天成交中位數' + (miss ? `\n（${miss} 項沒有價格，未計入）` : '');
+            out.title = `缺少的部分估價：缺少數量 × ${craftPriceBasis === 'ask' ? '目前上架最低價' : '最近 7 天成交中位數'}` + (miss ? `\n（${miss} 項沒有價格，未計入）` : '');
             const html = wait ? '估價中…' : `${sum.toLocaleString()} gil`;
             if (out.innerHTML === html) return;
             const wasWait = out.classList.contains('mk-wait');
