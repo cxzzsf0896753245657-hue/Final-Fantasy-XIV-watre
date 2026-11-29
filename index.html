@@ -264,6 +264,18 @@ window.UI_ACTIONS = {
     a64: function (event) { gpRecalc() },
     a65: function (event) { numSpinnerStep('gpLevel',1,1,145,gpRecalc) },
     a66: function (event) { numSpinnerStep('gpLevel',-1,1,145,gpRecalc) },
+    a198: function (event) { numSpinnerStep('cfg-level',1,1,145) },
+    a199: function (event) { numSpinnerStep('cfg-level',-1,1,145) },
+    a200: function (event) { craftToggleMkt() },
+    a201: function (event) { craftSetMktWorld(this.value) },
+    a202: function (event) { event.stopPropagation(); openNameEdit(this) },
+    a203: function (event) { nameEditSetFlag(this) },
+    a204: function (event) { nameEditSetNote(this) },
+    a205: function (event) { nameEditApplyAll() },
+    a207: function (event) { event.stopPropagation(); openCraftNpc(this) },
+    a208: function (event) { craftNpcSelect(+this.dataset.i) },
+    a209: function (event) { closeCraftNpc() },
+    a206: function (event) { if (_nameNoteSave) { clearTimeout(_nameNoteSave); _nameNoteSave = null; saveActiveTimers(); } closeNameEdit() },
     a67: function (event) { gpApplyPreset(this.value); gpShowPresetHint(this.value); gpMyCloseForm(); gpMyRefreshBtns() },
     a68: function (event) { gpShowPresetHint(this.value) },
     a69: function (event) { gpOnCategoryChange() },
@@ -455,7 +467,7 @@ window.UI_ACTIONS = {
         svg.ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; overflow: visible; }
         .rail-ico svg.ic, .mob-nav-icon svg.ic, .mh-rail-ico svg.ic { width: 1.1em; height: 1.1em; stroke-width: 1.8; }
         .rail-ico { filter: none !important; display: inline-flex; }
-        .mob-nav-item .mob-nav-icon { display: inline-flex; color: #777; transition: color .15s; }
+        .mob-nav-item .mob-nav-icon { display: inline-flex; color: #777; transition: color var(--duration-quick) var(--ease-smooth-out); }
         .mob-nav-item.active .mob-nav-icon { color: #82aaff; filter: none !important; }
         body.light-mode .mob-nav-item .mob-nav-icon { color: #999; }
         body.light-mode .mob-nav-item.active .mob-nav-icon { color: #3a5a9f; }
@@ -499,6 +511,12 @@ window.UI_ACTIONS = {
         }
     </script>
     <style>
+        /* ── 動態 token（參考 transitions.dev）── */
+        :root {
+            --duration-stagger: 40ms; --duration-micro: 80ms; --duration-quick: 150ms; --duration-fast: 250ms;
+            --duration-medium: 350ms; --duration-slow: 400ms; --duration-very-slow: 500ms;
+            --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+        }
         :root {
             --bg-color: #121212;
             --card-color: #1e1e1e;
@@ -585,7 +603,7 @@ window.UI_ACTIONS = {
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            transition: color 0.15s, border-color 0.15s, background 0.15s;
+            transition: color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), background var(--duration-quick) var(--ease-smooth-out);
         }
         #sponsorBtn:hover {
             color: #f97316;
@@ -598,12 +616,12 @@ window.UI_ACTIONS = {
         #manualDrawer {
             position: fixed; top: 0; left: -620px; width: 600px; height: 100vh; height: 100dvh;
             background: var(--card-color); border-right: 1px solid rgba(var(--accent-rgb),0.22);
-            z-index: 10000; transition: left 0.3s cubic-bezier(0.4,0,0.2,1);
+            z-index: 10000; transition: left var(--duration-medium) var(--ease-smooth-out);
             display: flex; flex-direction: column; color: #e4e4ea;
         }
         body.light-mode #manualDrawer { background: var(--card-color); border-right-color: rgba(var(--accent-rgb),0.2); color: #23222b; }
-        #manualDrawer.open { left: 0; }
-        #manualOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        #manualDrawer.open { left: 0; transition-duration: var(--duration-slow); }
+        #manualOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; opacity: 0; pointer-events: none; transition: opacity var(--duration-quick) var(--ease-smooth-out); }
         #manualOverlay.open { opacity: 1; pointer-events: all; }
         .manual-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px 10px; }
         .manual-head-title { font-size: 19px; font-weight: 800; letter-spacing: 0.3px; }
@@ -615,7 +633,7 @@ window.UI_ACTIONS = {
         body.light-mode .manual-close:hover { background: rgba(0,0,0,0.05); color: #222; }
         .manual-nav { display: flex; gap: 6px; padding: 6px 22px 12px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(var(--accent-rgb),0.16); flex-shrink: 0; }
         .manual-nav::-webkit-scrollbar { display: none; }
-        .manual-nav-item { flex-shrink: 0; padding: 7px 13px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: #b9b8c6; background: rgba(255,255,255,0.05); cursor: pointer; user-select: none; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+        .manual-nav-item { flex-shrink: 0; padding: 7px 13px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: #b9b8c6; background: rgba(255,255,255,0.05); cursor: pointer; user-select: none; white-space: nowrap; transition: background var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out); }
         .manual-nav-item:hover { background: rgba(var(--accent-rgb),0.14); color: #e9e4f5; }
         .manual-nav-item.active { background: var(--accent-color); color: #fff; }
         body.light-mode .manual-nav-item { background: rgba(var(--accent-rgb),0.07); color: #5a5868; }
@@ -659,7 +677,7 @@ window.UI_ACTIONS = {
         .mh-list li::before { content: ""; position: absolute; left: 4px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-color); }
         body.light-mode .mh-list li { color: #4d4b5a; border-bottom-color: rgba(0,0,0,0.06); }
         .mh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .mh-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+        .mh-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; transition: border-color var(--duration-quick) var(--ease-smooth-out), background var(--duration-quick) var(--ease-smooth-out); }
         .mh-card:hover { border-color: rgba(var(--accent-rgb),0.55); background: rgba(var(--accent-rgb),0.08); }
         body.light-mode .mh-card { background: #fff; border-color: rgba(0,0,0,0.08); }
         .mh-card-ico { font-size: 20px; line-height: 1.2; }
@@ -717,7 +735,7 @@ window.UI_ACTIONS = {
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            transition: color 0.15s, border-color 0.15s, background 0.15s;
+            transition: color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), background var(--duration-quick) var(--ease-smooth-out);
         }
         #reportBtn:hover {
             color: #5c8ee6;
@@ -726,7 +744,7 @@ window.UI_ACTIONS = {
         }
 
         body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px;
-            transition: background-color 0.22s, color 0.22s;
+            transition: background-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
         }
         *, *::before, *::after { box-sizing: border-box; }
 
@@ -756,7 +774,7 @@ window.UI_ACTIONS = {
         .header-wrapper { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-bottom: 14px; gap: 0; }
         h1 { color: var(--text-color); font-size: 18px; font-weight: 800; margin: 0 0 12px 0; letter-spacing: 0.2px; line-height: 1.3; }
         h1 span { font-size: 12px; color: #888; font-weight: 400; margin-left: 6px; }
-        .btn-top { cursor: pointer; background: rgba(255,255,255,0.05); color: var(--text-color); border: 1px solid rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 8px; font-size: 13px; transition: background 0.15s; }
+        .btn-top { cursor: pointer; background: rgba(255,255,255,0.05); color: var(--text-color); border: 1px solid rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 8px; font-size: 13px; transition: background var(--duration-quick) var(--ease-smooth-out); }
         .btn-top:hover { background: rgba(255,255,255,0.1); }
 
         /* 控制列容器 */
@@ -774,7 +792,7 @@ window.UI_ACTIONS = {
             border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
             color: var(--text-color); font-size: 14px; cursor: pointer;
             display: flex; align-items: center; justify-content: center;
-            transition: background 0.15s; flex-shrink: 0;
+            transition: background var(--duration-quick) var(--ease-smooth-out); flex-shrink: 0;
         }
         .lp-icon-btn:hover { background: rgba(255,255,255,0.1); }
         body.light-mode .lp-icon-btn { background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.1); }
@@ -785,9 +803,9 @@ window.UI_ACTIONS = {
         .lp-push-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
         .lp-push-txt b { font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
         .lp-push-txt span { font-size: 11px; color: #888; }
-        .lp-switch { flex-shrink: 0; width: 40px; height: 22px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: rgba(255,255,255,0.18); position: relative; transition: background .15s; }
+        .lp-switch { flex-shrink: 0; width: 40px; height: 22px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: rgba(255,255,255,0.18); position: relative; transition: background var(--duration-quick) var(--ease-smooth-out); }
         body.light-mode .lp-switch { background: rgba(0,0,0,0.18); }
-        .lp-switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+        .lp-switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--duration-quick) var(--ease-smooth-out); }
         .lp-switch[aria-checked="true"], body.light-mode .lp-switch[aria-checked="true"] { background: #4caf50; }
         .lp-switch[aria-checked="true"] span { transform: translateX(18px); }
         .lp-sound-head { order: -1; border-bottom: 0; padding-bottom: 2px; margin-bottom: 0; }
@@ -806,7 +824,7 @@ window.UI_ACTIONS = {
         .lp-test-btn {
             background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #888;
             border-radius: 6px; padding: 3px 7px; font-size: 11px; cursor: pointer;
-            white-space: nowrap; flex-shrink: 0; transition: color 0.15s;
+            white-space: nowrap; flex-shrink: 0; transition: color var(--duration-quick) var(--ease-smooth-out);
         }
         .lp-test-btn:hover { color: var(--text-color); }
         body.light-mode .lp-test-btn { border-color: rgba(0,0,0,0.1); color: #aaa; }
@@ -818,18 +836,18 @@ window.UI_ACTIONS = {
             border: 1px dashed rgba(255,255,255,0.12); color: #888;
             font-size: 12.5px; font-weight: 600; background: transparent;
             text-align: left; margin-bottom: 6px; box-sizing: border-box;
-            transition: background 0.15s, border-color 0.15s, color 0.15s;
+            transition: background var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
         }
         .lp-upload-toggle:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.22); color: var(--text-color); }
         body.light-mode .lp-upload-toggle { border-color: rgba(0,0,0,0.12); color: #aaa; }
-        .lp-upload-toggle .lp-upload-arrow { margin-left: auto; font-size: 10px; transition: transform 0.2s; }
+        .lp-upload-toggle .lp-upload-arrow { margin-left: auto; font-size: 10px; transition: transform var(--duration-fast) var(--ease-smooth-out); }
         .lp-upload-toggle.open .lp-upload-arrow { transform: rotate(180deg); }
         #uploadZoneWrap { display: none; margin-bottom: 8px; }
         #uploadZoneWrap.open { display: block; }
 
         #fileInput { display: none; }
         .status { font-size: 12px; color: #888; margin-top: 8px; min-height: 18px; }
-        .upload-zone { border: 2px dashed #444; background-color: var(--card-color); padding: 20px; text-align: center; border-radius: 8px; cursor: pointer; transition: all 0.3s; margin-bottom: 0; }
+        .upload-zone { border: 2px dashed #444; background-color: var(--card-color); padding: 20px; text-align: center; border-radius: 8px; cursor: pointer; transition: background-color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out), opacity var(--duration-quick) var(--ease-smooth-out), transform var(--duration-quick) var(--ease-smooth-out); margin-bottom: 0; }
         .upload-zone:hover { border-color: var(--accent-color); background-color: rgba(var(--accent-rgb),0.08); }
         .upload-zone p { margin: 0 0 4px; font-size: 12.5px; color: #aaa; }
         body.light-mode .upload-zone { background-color: #fff; border-color: #ced6e0; }
@@ -847,7 +865,7 @@ window.UI_ACTIONS = {
         body.light-mode .lp-group-label { color: #bbb; }
 
         .collapsible-wrapper { width: 100%; margin-bottom: 20px; display: flex; flex-direction: column; gap: 4px; }
-        .content { max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out; background: var(--card-color); border-radius: 0 0 6px 6px; }
+        .content { max-height: 0; overflow: hidden; transition: max-height var(--duration-fast) var(--ease-smooth-out); background: var(--card-color); border-radius: 0 0 6px 6px; }
         .cloud-status-badge { margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: rgba(102,102,102,0.2); color: #888; }
         .cloud-status-badge.connected { background: rgba(76,175,80,0.15); color: #4caf50; }
         .cloud-status-badge.error { background: rgba(255,83,112,0.15); color: #ff5370; }
@@ -923,7 +941,7 @@ window.UI_ACTIONS = {
         .room-card-btn {
             font-size: 11.5px; font-weight: 700; padding: 4px 12px;
             border-radius: 7px; cursor: pointer; border: 1px solid;
-            transition: background 0.15s;
+            transition: background var(--duration-quick) var(--ease-smooth-out);
         }
         .room-card-btn.enter {
             background: rgba(var(--accent-rgb),0.12); border-color: rgba(var(--accent-rgb),0.3);
@@ -943,13 +961,13 @@ window.UI_ACTIONS = {
             font-size: 13.5px; font-weight: 600; border-radius: 8px;
             display: flex; align-items: center; gap: 8px; margin-bottom: 0;
             box-sizing: border-box; position: relative; overflow: hidden;
-            transition: background 0.15s, border-color 0.15s;
+            transition: background var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out);
         }
         .collapsible-btn::before {
             content: ''; position: absolute; left: 0; top: 20%; bottom: 20%;
             width: 3px; border-radius: 0 2px 2px 0;
             background: var(--accent-color); opacity: 0;
-            transition: opacity 0.15s;
+            transition: opacity var(--duration-quick) var(--ease-smooth-out);
         }
         .collapsible-btn:hover::before { opacity: 1; }
         .collapsible-btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.14); padding-left: 15px; }
@@ -968,6 +986,24 @@ window.UI_ACTIONS = {
         .timer-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: bold; }
         .timer-name { color: var(--hl-name); font-size: 16px; }
         .timer-level { color: var(--hl-level); font-size: 13px; margin-left: 5px; }
+        .timer-card.hide-lv .timer-level, .timer-card.hide-parts .list-parts-in { display: none !important; }
+        .name-edit-btn { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: 22px; height: 22px; margin-left: 4px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; opacity: .35; cursor: pointer; transition: opacity var(--duration-quick) var(--ease-smooth-out), background-color var(--duration-quick) var(--ease-smooth-out); }
+        .name-edit-btn .ic { width: 13px; height: 13px; }
+        .timer-card:hover .name-edit-btn, .name-edit-btn:focus-visible, .name-edit-btn[aria-expanded="true"] { opacity: .85; }
+        .name-edit-btn:hover { opacity: 1; background: rgba(var(--accent-rgb), .15); }
+        @media (hover: none) { .name-edit-btn { opacity: .6; } }
+        #panelFleet.room-readonly .name-edit-btn { display: none; }
+        .timer-note { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; line-height: 1.35; color: color-mix(in srgb, var(--text-color) 62%, transparent); white-space: normal; overflow-wrap: anywhere; }
+        .timer-note[hidden] { display: none; }
+        #nameEditPop { position: fixed; z-index: 10002; width: 250px; box-sizing: border-box; padding: 12px; border-radius: 12px; background: var(--card-color); border: 1px solid var(--edit-border); box-shadow: 0 12px 32px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text-color); animation: popIn var(--duration-fast) var(--ease-smooth-out); }
+        #nameEditPop .nep-title { font-weight: 700; color: var(--hl-name); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #nameEditPop .nep-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        #nameEditPop .nep-row input { width: 16px; height: 16px; accent-color: var(--accent-color); margin: 0; }
+        #nameEditPop .nep-lbl { margin-top: 2px; font-size: 12px; opacity: .7; }
+        #nameEditPop textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; font-size: 13px; min-height: 48px; }
+        #nameEditPop .nep-acts { display: flex; gap: 6px; justify-content: space-between; align-items: center; }
+        #nameEditPop .nep-all { background: transparent; border: 0; padding: 4px 0; color: var(--accent-color); font-size: 12px; cursor: pointer; }
+        #nameEditPop .nep-done { background: var(--accent-color); color: #fff; border: 0; border-radius: 8px; padding: 6px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
         .timer-countdown { color: var(--hl-count); font-family: monospace; font-size: 16px; }
         .progress-bar-bg { background-color: #333; height: 7px; border-radius: 6px; overflow: hidden; margin-bottom: 5px; }
         .progress-bar { background: linear-gradient(90deg, var(--accent-color), var(--accent-2)); height: 100%; width: 100%; transition: width 1s linear; }
@@ -998,7 +1034,7 @@ window.UI_ACTIONS = {
             display: inline-flex;
             align-items: center;
             white-space: nowrap;
-            transition: background 0.18s, box-shadow 0.18s, opacity 0.15s;
+            transition: background var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out), opacity var(--duration-quick) var(--ease-smooth-out);
         }
         /* 路線規劃：Tonal（主要，填色偏淡，最吸睛）*/
         .card-icon-btn.btn-route {
@@ -1087,7 +1123,7 @@ window.UI_ACTIONS = {
         .link-add-btn:hover { filter: brightness(1.08); }
         body.light-mode .link-host, body.light-mode .link-act{ color: #777; }
         .link-drag-handle:active { cursor: grabbing; }
-        .link-item { transition: box-shadow 0.15s; }
+        .link-item { transition: box-shadow var(--duration-quick) var(--ease-smooth-out); }
         .link-placeholder { flex-shrink: 0; }
 
         /* ── 海圖跑點 ── */
@@ -1146,8 +1182,8 @@ window.UI_ACTIONS = {
         /* 拖曳欄位名稱調整順序：⠿ 常駐，滑過變成可拖曳的膠囊 */
         #timerListHead > [data-col] { position: relative; cursor: grab; user-select: none; outline: none; white-space: nowrap;
             padding: 4px 0 4px var(--col-ind); margin: -4px 0; border: 0; background: none;
-            transition: background-color .15s, border-color .15s, color .15s; }
-        #timerListHead > [data-col]::before { content: '⠿'; position: absolute; left: 0; top: 50%; transform: translateY(-52%); font-size: 14px; line-height: 1; opacity: .6; transition: opacity .15s; }
+            transition: background-color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out); }
+        #timerListHead > [data-col]::before { content: '⠿'; position: absolute; left: 0; top: 50%; transform: translateY(-52%); font-size: 14px; line-height: 1; opacity: .6; transition: opacity var(--duration-quick) var(--ease-smooth-out); }
         #timerListHead > [data-col]:hover, #timerListHead > [data-col]:focus-visible { color: var(--accent-color); }
         #timerListHead > [data-col]:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
         #timerListHead > [data-col]:hover::before, #timerListHead > [data-col]:focus-visible::before { opacity: 1; }
@@ -1165,7 +1201,7 @@ window.UI_ACTIONS = {
         .col-drop-tag::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--accent-color); }
         .col-drag-ghost { position: fixed; top: -1000px; left: -1000px; z-index: -1; display: inline-flex; align-items: center; background: var(--accent-color); color: #fff; font-size: 13.5px; font-weight: 700; letter-spacing: .5px; padding: 6px 12px 6px 6px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.4); white-space: nowrap; }
         .col-drag-ghost .g { width: 18px; text-align: center; font-size: 14px; line-height: 1; }
-        .col-toast { position: fixed; left: 50%; bottom: 28px; z-index: 9000; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+        .col-toast { position: fixed; left: 50%; bottom: 28px; z-index: 9000; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: opacity var(--duration-quick) var(--ease-smooth-out), transform var(--duration-fast) var(--ease-smooth-out);
             display: flex; gap: 14px; align-items: center; background: var(--card-color); color: var(--text-color); border: 1px solid rgba(var(--accent-rgb), .45);
             border-radius: 10px; padding: 9px 10px 9px 16px; font-size: 13px; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
         .col-toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
@@ -1237,12 +1273,12 @@ window.UI_ACTIONS = {
         #timerList.list-mode .route-next { font-size: 12.5px; color: color-mix(in srgb, var(--text-color) 78%, transparent); }
         #timerList.list-mode .route-next b { font-size: 13px; color: var(--hl-return); }
         /* 次要操作：平常淡一點，滑到那一列才清楚 */
-        #timerList.list-mode .card-group-select { background: transparent; border-color: transparent; color: color-mix(in srgb, var(--text-color) 72%, transparent); transition: border-color .15s, background-color .15s; }
+        #timerList.list-mode .card-group-select { background: transparent; border-color: transparent; color: color-mix(in srgb, var(--text-color) 72%, transparent); transition: border-color var(--duration-quick) var(--ease-smooth-out), background-color var(--duration-quick) var(--ease-smooth-out); }
         #timerList.list-mode .timer-card:hover .card-group-select, #timerList.list-mode .card-group-select:focus { border-color: var(--edit-border); background-color: var(--card-color); color: var(--text-color); }
-        #timerList.list-mode .card-action-btns { opacity: .55; transition: opacity .15s; }
+        #timerList.list-mode .card-action-btns { opacity: .55; transition: opacity var(--duration-quick) var(--ease-smooth-out); }
         #timerList.list-mode .timer-card:hover .card-action-btns, #timerList.list-mode .card-action-btns:focus-within { opacity: 1; }
         /* 滑到哪一列：紫色底＋左側色條，一眼看出是哪艘船 */
-        #timerList.list-mode .timer-card { transition: background-color .12s ease, box-shadow .12s ease; }
+        #timerList.list-mode .timer-card { transition: background-color var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out); }
         #timerList.list-mode .timer-card:hover, #timerList.list-mode .timer-card:focus-within {
             background-color: rgba(var(--accent-rgb), .22); background-image: none;
             box-shadow: inset 5px 0 0 var(--accent-color); }
@@ -1256,12 +1292,12 @@ window.UI_ACTIONS = {
         html.fl-vt::view-transition-old(*), html.fl-vt::view-transition-new(*) { animation-duration: .3s; }
         html.fl-vt::view-transition-group(.fl-card) { overflow: clip; border-radius: 8px; }
         html.fl-vt::view-transition-old(.fl-card), html.fl-vt::view-transition-new(.fl-card) { height: auto; width: auto; object-fit: none; object-position: left top; }
-        html.fl-vt::view-transition-old(.fl-card) { animation: flOut var(--fl-out, .14s) ease-out both; }
-        html.fl-vt::view-transition-new(.fl-card) { animation: flNew var(--fl-in, .26s) ease-out var(--fl-in-delay, .1s) both; }
+        html.fl-vt::view-transition-old(.fl-card) { animation: flOut var(--fl-out, var(--duration-quick)) var(--ease-smooth-out) both; }
+        html.fl-vt::view-transition-new(.fl-card) { animation: flNew var(--fl-in, var(--duration-fast)) var(--ease-smooth-out) var(--fl-in-delay, var(--duration-micro)) both; }
         @keyframes flOut { from { opacity: 1; } to { opacity: 0; } }
         @keyframes flNew { from { opacity: 0; } to { opacity: 1; } }
         @keyframes flIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-        #timerList.fl-anim > .timer-card, #timerListHead.fl-anim { animation: flIn .32s ease-out both; }
+        #timerList.fl-anim > .timer-card, #timerListHead.fl-anim { animation: flIn var(--duration-fast) var(--ease-smooth-out) both; }
         @media (prefers-reduced-motion: reduce) { #timerList.fl-anim > .timer-card, #timerListHead.fl-anim { animation: none; } }
         /* 中等寬度：拿掉標籤欄 */
         @container fleet (max-width: 1379px) {
@@ -1277,8 +1313,32 @@ window.UI_ACTIONS = {
             #panelFleet.room-readonly #timerListHead, #panelFleet.room-readonly #timerList.list-mode .timer-card {
                 grid-template-columns: var(--lc-ro-mid); grid-template-areas: var(--la-ro-mid); }
         }
-        /* 窄畫面（手機）：兩行，點一下展開航線和操作 */
+        /* 平板寬度：維持一排，拿掉「出航」和「標籤」，欄距縮小 */
         @container fleet (max-width: 1209px) {
+            #timerListHead, #timerList.list-mode .timer-card {
+                grid-template-columns: var(--lc-tab, minmax(130px,1fr) minmax(84px,.4fr) minmax(82px,.4fr) minmax(200px,1.4fr) minmax(126px,.6fr) 192px);
+                grid-template-areas: var(--la-tab, "name count ret route an act");
+                column-gap: 8px; padding-left: 10px; padding-right: 10px;
+            }
+            #timerListHead > [data-col=dep], #timerList.list-mode .timer-footer > span:first-child { display: none; }
+            html[data-act-tab="last"] #timerListHead > [data-col=act], html[data-act-tab="last"] #timerList.list-mode .card-action-btns { justify-self: end; }
+            html[data-act-tab="mid"] #timerListHead > [data-col=act], html[data-act-tab="mid"] #timerList.list-mode .card-action-btns { justify-self: start; }
+            #panelFleet.room-readonly #timerListHead, #panelFleet.room-readonly #timerList.list-mode .timer-card {
+                grid-template-columns: var(--lc-ro-tab); grid-template-areas: var(--la-ro-tab); }
+            #timerList.list-mode .sub-route-line { gap: 8px; }
+            #timerList.list-mode .card-action-btns { gap: 2px; }
+            #timerList.list-mode .card-action-btns .card-icon-btn { padding: 4px 6px; }
+            #timerList.list-mode .timer-name { font-size: 14.5px; }
+            #timerList.list-mode .timer-name > span:first-child { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+        }
+        /* 平板偏窄：「再出發」移到航線下方，讓下次回港時間完整顯示 */
+        @container fleet (max-width: 1059px) {
+            #timerList.list-mode .sub-route-line { flex-wrap: wrap; row-gap: 5px; }
+            #timerList.list-mode .route-line-info { flex: 1 1 100%; }
+            #timerList.list-mode .sub-route-line .btn-redepart { padding: 3px 12px; }
+        }
+        /* 窄畫面（手機、直立平板）：兩行，點一下展開航線和操作 */
+        @container fleet (max-width: 879px) {
             #timerListHead.on { display: none; }
             #timerList.list-mode .timer-footer > span:first-child { display: none; }
             #timerList.list-mode { border-radius: 10px; }
@@ -1334,7 +1394,7 @@ window.UI_ACTIONS = {
             border: 1px solid rgba(255,255,255,0.12);
             color: #aaa;
             cursor: pointer;
-            transition: all .15s;
+            transition: background-color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out), opacity var(--duration-quick) var(--ease-smooth-out), transform var(--duration-quick) var(--ease-smooth-out);
             user-select: none;
         }
         /* 頁尾：資料來源（小字） */
@@ -1354,7 +1414,7 @@ window.UI_ACTIONS = {
         .sm-grid { display: grid; grid-template-columns: minmax(0, var(--sm-left, 52%)) 16px minmax(0, 1fr); gap: 0; align-items: start; }
         /* 左右欄中間的拖曳把手：拖曳、方向鍵調整寬度，雙擊恢復預設 */
         .sm-split { align-self: stretch; cursor: col-resize; position: relative; touch-action: none; outline: none; }
-        .sm-split::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: transparent; transition: background .15s; }
+        .sm-split::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: transparent; transition: background var(--duration-quick) var(--ease-smooth-out); }
         .sm-split::after { content: '⋮'; position: absolute; top: 120px; left: 50%; transform: translateX(-50%); width: 12px; height: 34px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #999; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); }
         body.light-mode .sm-split::after { background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.12); }
         .sm-split:hover::before, .sm-split:focus-visible::before, .sm-split.drag::before { background: var(--accent-color); }
@@ -1373,7 +1433,7 @@ window.UI_ACTIONS = {
         .sm-mapbox { position: relative; margin: 0 auto; aspect-ratio: 685 / 705; width: min(100%, max(320px, calc((100vh - 385px) * 685 / 705))); border-radius: 10px; overflow: hidden; background: #141418; }
         .sm-mapbox img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; visibility: hidden; }
         .sm-mapbox img.on { visibility: visible; }
-        .sm-pin { position: absolute; transform: translate(-50%, -50%); min-width: 45px; height: 45px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; border: 3px solid rgba(255,255,255,.85); background: rgba(22,26,34,.8); color: #d9dee7; font: 800 18px/1 inherit; font-family: inherit; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.6); transition: transform .12s, background .12s; }
+        .sm-pin { position: absolute; transform: translate(-50%, -50%); min-width: 45px; height: 45px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; border: 3px solid rgba(255,255,255,.85); background: rgba(22,26,34,.8); color: #d9dee7; font: 800 18px/1 inherit; font-family: inherit; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.6); transition: transform var(--duration-quick) var(--ease-smooth-out), background var(--duration-quick) var(--ease-smooth-out); }
         .sm-pin.on { background: var(--accent-color); color: #fff; border-color: #fff; }
         .sm-pin:hover, .sm-pin.hl { transform: translate(-50%, -50%) scale(1.15); border-color: #ffd36b; z-index: 2; }
         .sm-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -1452,7 +1512,7 @@ window.UI_ACTIONS = {
         .sm-tr.trade { color: #e0b15a; background: rgba(224,168,74,.14); }
         .sm-tr.no { color: #ef8a8a; background: rgba(239,83,80,.14); }
         body.light-mode .sm-tr.market { color: #2e7d32; } body.light-mode .sm-tr.trade { color: #a06a00; } body.light-mode .sm-tr.no { color: #c62828; }
-        .sm-mkt { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: #999; }
+        .sm-mkt { flex-basis: 100%; display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 6px 8px; margin-top: 6px; font-size: 12px; color: #999; }
         .sm-mkt select { background: var(--card-color); color: var(--text-color); border: 1px solid rgba(255,255,255,0.15); border-radius: 7px; padding: 3px 6px; font: inherit; font-size: 12px; }
         body.light-mode .sm-mkt select { border-color: rgba(0,0,0,0.15); }
         .sm-mkt select option { background: #26252c; color: #f2f2f2; } body.light-mode .sm-mkt select option { background: #fff; color: #222; }
@@ -1494,7 +1554,7 @@ window.UI_ACTIONS = {
         .sm-cat-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
         .sm-loot { display: flex; flex-direction: column; gap: 6px; max-height: 640px; overflow-y: auto; padding-right: 2px; }
         .sm-empty { font-size: 13px; color: #888; padding: 14px 4px; text-align: center; }
-        @media (max-width: 900px) { .sm-grid { display: flex; flex-direction: column; gap: 14px; } .sm-col { display: contents; } .sm-split { display: none; } .sm-card + .sm-card { margin-top: 0; } .sm-o1 { order: 1; } .sm-o2 { order: 2; } .sm-o4 { order: 4; } .sm-loot { max-height: none; } }
+        @media (max-width: 900px) { .sm-grid { display: flex; flex-direction: column; gap: 14px; } .sm-grid > .sm-card, .sm-col > .sm-card { min-width: 0; max-width: 100%; box-sizing: border-box; } .sm-col { display: contents; } .sm-split { display: none; } .sm-card + .sm-card { margin-top: 0; } .sm-o1 { order: 1; } .sm-o2 { order: 2; } .sm-o4 { order: 4; } .sm-loot { max-height: none; } }
         @media (max-width: 640px) { #panelSeamap { padding: 0 10px 16px; } }
         @media (max-width: 640px) { .sm-row { row-gap: 2px; } .sm-br { display: block; flex-basis: 100%; height: 0; margin-top: -2px; } .sm-tr { margin-left: 26px; } .sm-stat { padding-left: 0; } .sm-right { order: 5; flex-basis: calc(100% - 26px); margin-left: 26px; justify-content: space-between; } .sm-namec { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 30px); } .sm-row .sm-nm { flex: 0 1 auto; max-width: none; white-space: normal; } .sm-pr { min-width: 0; } .sm-right .sm-pts { justify-content: flex-start; max-width: none; } }
         @media (max-width: 640px) { .sm-mapbox { width: 100%; } .sm-pin { min-width: 40px; height: 40px; font-size: 16px; border-width: 2px; } .sm-legend { margin-left: 0; } }
@@ -1509,7 +1569,7 @@ window.UI_ACTIONS = {
             color: #888;
             margin-right: 4px;
             display: inline-block;
-            transition: transform .15s;
+            transition: transform var(--duration-quick) var(--ease-smooth-out);
         }
         .map-entry-header:hover .map-collapse-arrow { color: var(--accent-color); }
 
@@ -1526,14 +1586,14 @@ window.UI_ACTIONS = {
             gap: 5px;
             overflow: hidden;
             max-height: 2000px;
-            transition: max-height 0.3s ease, opacity 0.15s ease;
+            transition: max-height var(--duration-fast) var(--ease-smooth-out), opacity var(--duration-quick) var(--ease-smooth-out);
             opacity: 1;
         }
         .map-nodes.collapsing {
             max-height: 0 !important;
             opacity: 0;
         }
-        .map-node { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:6px; border:1px solid #444; background:var(--edit-bg); color:var(--text-color); font-size:11px; font-weight:bold; cursor:pointer; user-select:none; transition:all 0.15s; }
+        .map-node { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:6px; border:1px solid #444; background:var(--edit-bg); color:var(--text-color); font-size:11px; font-weight:bold; cursor:pointer; user-select:none; transition:background-color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out), opacity var(--duration-quick) var(--ease-smooth-out), transform var(--duration-quick) var(--ease-smooth-out); }
         .map-node:hover { border-color:var(--accent-color); color:var(--accent-color); }
         .map-node.on { background:var(--accent-color); border-color:var(--accent-color); color:#fff; }
         body.light-mode .map-node { background:#f1f2f6; border-color:#dcdde1; color:#2d3436; }
@@ -1566,7 +1626,7 @@ window.UI_ACTIONS = {
             user-select: none;
             white-space: nowrap;
             flex-shrink: 0;
-            transition: background 0.15s, border-color 0.15s, color 0.15s;
+            transition: background var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
         }
         .group-tab:hover { background: rgba(255,255,255,0.07); color: #e0e0e0; }
         .group-tabs .group-tab { position: relative; justify-content: flex-start; min-width: 0; border-radius: 8px; padding: 6px 10px; }
@@ -1590,12 +1650,12 @@ window.UI_ACTIONS = {
         /* 編輯/刪除：hover 時才浮現 */
         .group-tab-x {
             font-size: 11px; opacity: 0; padding: 0 1px;
-            transition: opacity 0.15s, color 0.15s;
+            transition: opacity var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
             line-height: 1;
         }
         .group-tab-edit {
             font-size: 11px; opacity: 0; padding: 0 1px;
-            transition: opacity 0.15s, color 0.15s;
+            transition: opacity var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
             line-height: 1;
         }
         .group-tab:hover .group-tab-x,
@@ -1607,7 +1667,7 @@ window.UI_ACTIONS = {
             display: inline-flex; align-items: center; justify-content: center;
             cursor: grab; padding: 0 3px 0 0; opacity: 0.3; font-size: 10px;
             line-height: 1; user-select: none; flex-shrink: 0;
-            transition: opacity 0.15s;
+            transition: opacity var(--duration-quick) var(--ease-smooth-out);
         }
         .group-tab:hover .group-tab-handle { opacity: 0.65; }
         .group-tab-handle:active { cursor: grabbing; }
@@ -1652,7 +1712,7 @@ window.UI_ACTIONS = {
         .fleet-view-tab {
             padding: 5px 14px; border-radius: 16px; font-size: 12.5px; font-weight: 700;
             cursor: pointer; border: none; background: transparent; color: #888;
-            transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+            transition: background var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out);
             white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
         }
         .fleet-view-tab.active {
@@ -1702,12 +1762,12 @@ window.UI_ACTIONS = {
             border: none; border-radius: 8px;
             padding: 6px 13px; font-size: 13px; font-weight: 700;
             cursor: pointer; white-space: nowrap;
-            transition: opacity 0.15s, box-shadow 0.15s;
+            transition: opacity var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out);
             box-shadow: 0 2px 8px rgba(var(--accent-rgb),0.25);
         }
         .fleet-add-btn:hover { opacity: 0.88; box-shadow: 0 3px 12px rgba(var(--accent-rgb),0.4); }
         .fleet-add-icon { font-size: 15px; line-height: 1; }
-        .grp-redepart-btn { display: inline-flex; align-items: center; gap: 5px; background: transparent; color: var(--accent-color); border: 1px solid var(--accent-color); border-radius: 8px; padding: 5px 10px 5px 12px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background 0.15s; }
+        .grp-redepart-btn { display: inline-flex; align-items: center; gap: 5px; background: transparent; color: var(--accent-color); border: 1px solid var(--accent-color); border-radius: 8px; padding: 5px 10px 5px 12px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background var(--duration-quick) var(--ease-smooth-out); }
         .grp-redepart-btn:hover { background: rgba(var(--accent-rgb),0.14); }
         .grp-redepart-btn[hidden] { display: none; }
         .grp-redepart-btn.is-empty { color: #8a8798; border-color: rgba(var(--accent-rgb),0.35); opacity: .55; cursor: default; }
@@ -1727,7 +1787,7 @@ window.UI_ACTIONS = {
             border: none; background: transparent; color: #999;
             font-size: 12px; font-weight: 600; font-family: inherit;
             padding: 4px 12px; border-radius: 6px; cursor: pointer;
-            transition: background 0.15s, color 0.15s;
+            transition: background var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
         }
         .rp-view-btn:hover:not(.active) { color: var(--accent-color); }
         .rp-view-btn.active { background: var(--accent-color); color: #fff; }
@@ -1740,7 +1800,7 @@ window.UI_ACTIONS = {
             display: inline-flex; align-items: center; gap: 6px;
             background: var(--edit-bg); border: 1px solid var(--edit-border);
             border-radius: 8px; padding: 5px 10px;
-            transition: border-color 0.15s;
+            transition: border-color var(--duration-quick) var(--ease-smooth-out);
         }
         .fleet-sort-wrap:focus-within { border-color: var(--accent-color); }
         .fleet-sort-icon { font-size: 13px; color: #888; flex-shrink: 0; }
@@ -1823,7 +1883,7 @@ window.UI_ACTIONS = {
         body.light-mode .pal-hint { color: #666; }
         .pal-group-title { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--accent-color); margin: 14px 0 8px; }
         .pal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
-        .pal-swatch { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; border: 1px solid transparent; background: transparent; cursor: pointer; font-family: inherit; text-align: left; transition: border-color 0.15s, background 0.15s; }
+        .pal-swatch { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; border: 1px solid transparent; background: transparent; cursor: pointer; font-family: inherit; text-align: left; transition: border-color var(--duration-quick) var(--ease-smooth-out), background var(--duration-quick) var(--ease-smooth-out); }
         .pal-swatch:hover { background: rgba(var(--accent-rgb),0.08); border-color: rgba(var(--accent-rgb),0.35); }
         .pal-swatch.active { border-color: var(--accent-color); background: rgba(var(--accent-rgb),0.12); box-shadow: 0 0 0 1px var(--accent-color); }
         .pal-prev { display: block; height: 58px; border-radius: 7px; padding: 8px; border: 1px solid rgba(128,128,128,0.25); }
@@ -1869,14 +1929,14 @@ window.UI_ACTIONS = {
         #timerList.list-mode .sub-an-line { grid-area: an; margin: 0 0 0 var(--col-ind); padding: 0; border: 0; background: none; min-width: 0; }
         #timerList.list-mode .an-mini-txt { display: none; }   /* 電腦版條列：欄位名稱已寫「自動導航」 */
         #timerList.list-mode .an-ctl { white-space: nowrap; }
-        @container fleet (max-width: 1209px) { #timerList.list-mode .sub-an-line { margin: 2px 0 0; } #timerList.list-mode .an-mini-txt { display: inline; } }
+        @container fleet (max-width: 879px) { #timerList.list-mode .sub-an-line { margin: 2px 0 0; } #timerList.list-mode .an-mini-txt { display: inline; } }
         #timerList.list-mode .route-auto { font-size: 11.5px; }
 
         .cfg-an { display: flex; flex-direction: column; gap: 10px; }
         .cfg-an-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 600; width: max-content; }
         .cfg-an-switch input { position: absolute; opacity: 0; pointer-events: none; }
-        .cfg-an-knob { width: 38px; height: 22px; border-radius: 11px; background: rgba(128,128,128,.35); position: relative; transition: background .2s; flex: none; }
-        .cfg-an-knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+        .cfg-an-knob { width: 38px; height: 22px; border-radius: 11px; background: rgba(128,128,128,.35); position: relative; transition: background var(--duration-quick) var(--ease-smooth-out); flex: none; }
+        .cfg-an-knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--duration-fast) var(--ease-smooth-out); }
         .cfg-an-switch input:checked + .cfg-an-knob { background: var(--accent-color); }
         .cfg-an-switch input:checked + .cfg-an-knob::after { transform: translateX(16px); }
         .cfg-an-switch input:focus-visible + .cfg-an-knob { outline: 2px solid var(--accent-color); outline-offset: 2px; }
@@ -1994,9 +2054,13 @@ window.UI_ACTIONS = {
 
         /* ── 右側面板分頁 ── */
         .rp-panel-tabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 2px solid #333; position: sticky; top: 0; z-index: 50; background: var(--bg-color); }
-        .rp-panel-tab { background: transparent; border: none; border-bottom: 3px solid transparent; color: #888; cursor: pointer; padding: 8px 18px; font-size: 14px; font-weight: bold; margin-bottom: -2px; transition: color 0.2s, border-color 0.2s; white-space: nowrap; }
+        .rp-panel-tab { background: transparent; border: none; border-bottom: 3px solid transparent; color: #888; cursor: pointer; padding: 8px 18px; font-size: 14px; font-weight: bold; margin-bottom: -2px; transition: color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out); white-space: nowrap; }
         .rp-panel-tab:hover { color: var(--text-color); }
         .rp-panel-tab.active { color: var(--accent-color); border-bottom-color: var(--accent-color); }
+        .rp-tab-ink { position: absolute; left: 0; bottom: -2px; height: 3px; width: 0; border-radius: 3px 3px 0 0; background: var(--accent-color); pointer-events: none; opacity: 0; }
+        .rp-panel-tabs.has-ink .rp-tab-ink { opacity: 1; }
+        .rp-panel-tabs.has-ink .rp-panel-tab.active, body.light-mode .rp-panel-tabs.has-ink .rp-panel-tab.active { border-bottom-color: transparent; }
+        .rp-panel-tabs.ink-ready .rp-tab-ink { transition: transform var(--duration-fast) var(--ease-smooth-out), width var(--duration-fast) var(--ease-smooth-out); }
         body.light-mode .rp-panel-tabs { border-bottom-color: #dde3ec; }
         body.light-mode .rp-panel-tab.active { color: var(--accent-color); border-bottom-color: var(--accent-color); }
         body.light-mode .rp-panel-tab:hover { color: var(--text-color); }
@@ -2040,7 +2104,7 @@ window.UI_ACTIONS = {
         .rp-field select, .rp-field input[type=text], .rp-field input[type=number], .rp-field input[type=datetime-local] {
             background: var(--edit-bg); color: var(--text-color); border: 1px solid var(--edit-border);
             padding: 9px 12px; border-radius: 9px; font-size: 13.5px; outline: none;
-            transition: border-color 0.15s;
+            transition: border-color var(--duration-quick) var(--ease-smooth-out);
         }
         .rp-field select:focus, .rp-field input:focus { border-color: var(--accent-color); }
 
@@ -2054,7 +2118,7 @@ window.UI_ACTIONS = {
             padding: 9px 12px; border-radius: 9px; font-size: 13px;
             cursor: pointer; user-select: none; min-width: 140px; gap: 8px;
             font-family: inherit;
-            transition: border-color 0.15s;
+            transition: border-color var(--duration-quick) var(--ease-smooth-out);
         }
         .part-sel-trigger:after { content: '▾'; font-size: 11px; opacity: 0.5; flex-shrink: 0; }
         .part-sel-wrap.open .part-sel-trigger { border-color: var(--accent-color); }
@@ -2069,7 +2133,7 @@ window.UI_ACTIONS = {
         .part-sel-opt {
             padding: 9px 14px; font-size: 13px; cursor: pointer;
             color: var(--text-color); white-space: nowrap;
-            transition: background 0.1s;
+            transition: background var(--duration-quick) var(--ease-smooth-out);
         }
         .part-sel-opt:hover { background: rgba(var(--accent-rgb),0.18); }
         .part-sel-opt.selected { color: var(--accent-color); font-weight: 700; }
@@ -2103,7 +2167,7 @@ window.UI_ACTIONS = {
         body.light-mode .rp-chip-tooltip { background: #ffffff; border-color: var(--accent-color); color: #2d3436; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
         /* 中字：船艇性能預覽 */
 
-        .rp-search-btn { background: var(--accent-color); color: #fff; border: none; padding: 11px 26px; border-radius: 8px; font-size: 15px; cursor: pointer; font-weight: 800; letter-spacing: 0.3px; box-shadow: 0 3px 8px rgba(var(--accent-rgb),0.25); transition: transform 0.15s, box-shadow 0.15s; }
+        .rp-search-btn { background: var(--accent-color); color: #fff; border: none; padding: 11px 26px; border-radius: 8px; font-size: 15px; cursor: pointer; font-weight: 800; letter-spacing: 0.3px; box-shadow: 0 3px 8px rgba(var(--accent-rgb),0.25); transition: transform var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out); }
         .rp-search-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 12px rgba(var(--accent-rgb),0.35); }
         .rp-search-btn:disabled { opacity: 0.6; cursor: default; transform:none; box-shadow:none; }
         /* 小字：搜尋狀態列 */
@@ -2204,7 +2268,7 @@ window.UI_ACTIONS = {
         .rp-th.rp-li-rank, .rp-th.rp-li-route { text-align: left; }
         .rp-li { border-top: 1px solid var(--edit-border); }
         .rp-li:first-child { border-top: 0; }
-        .rp-li-row { padding: 9px 14px; cursor: pointer; font-size: 13px; transition: background-color 0.12s; }
+        .rp-li-row { padding: 9px 14px; cursor: pointer; font-size: 13px; transition: background-color var(--duration-quick) var(--ease-smooth-out); }
         .rp-li-row:hover { background: rgba(var(--accent-rgb),0.07); }
         .rp-li-top > .rp-li-row { background: rgba(var(--accent-rgb),0.14); }
         .rp-li-rank { grid-area: rank; color: #999; font-weight: 700; }
@@ -2240,7 +2304,7 @@ window.UI_ACTIONS = {
         .rp-hour-stepper button {
             width: 32px; border: none; background: transparent; color: var(--accent-color);
             font-size: 16px; font-weight: 800; cursor: pointer; display: flex;
-            align-items: center; justify-content: center; transition: background 0.15s;
+            align-items: center; justify-content: center; transition: background var(--duration-quick) var(--ease-smooth-out);
         }
         .rp-hour-stepper button:hover { background: rgba(var(--accent-rgb),0.15); }
         .rp-hour-stepper button:active { background: rgba(var(--accent-rgb),0.3); }
@@ -2258,7 +2322,7 @@ window.UI_ACTIONS = {
             display: flex; align-items: center; gap: 8px; cursor: pointer;
             background: var(--edit-bg); color: var(--text-color); border: 1px solid var(--edit-border);
             padding: 7px 12px; border-radius: 7px; font-size: 13.5px; user-select: none;
-            transition: border-color 0.15s;
+            transition: border-color var(--duration-quick) var(--ease-smooth-out);
         }
         .dt-trigger:hover { border-color: var(--accent-color); }
         .dt-trigger-icon { font-size: 13px; opacity: 0.85; flex-shrink: 0; }
@@ -2289,7 +2353,7 @@ window.UI_ACTIONS = {
             width: 28px; height: 28px; flex-shrink: 0;
             border: none; background: transparent; color: var(--text-color);
             font-size: 12px; border-radius: 6px; cursor: pointer; display: flex;
-            align-items: center; justify-content: center; transition: background 0.15s;
+            align-items: center; justify-content: center; transition: background var(--duration-quick) var(--ease-smooth-out);
             box-sizing: border-box;
         }
         .dt-day:hover { background: rgba(var(--accent-rgb),0.15); }
@@ -2378,7 +2442,7 @@ window.UI_ACTIONS = {
 
         .sector-item {
             display: flex; align-items: center; gap: 8px; padding: 7px 14px;
-            font-size: 12.5px; color: var(--text-color); cursor: pointer; transition: background 0.12s;
+            font-size: 12.5px; color: var(--text-color); cursor: pointer; transition: background var(--duration-quick) var(--ease-smooth-out);
         }
         .sector-item:hover { background: rgba(var(--accent-rgb),0.12); }
         .sector-item-check {
@@ -2404,12 +2468,23 @@ window.UI_ACTIONS = {
             border-radius: 12px; padding: 16px 20px;
             min-width: 240px; max-width: 340px; width: 90%;
             box-shadow: 0 16px 48px rgba(0,0,0,0.55), 0 0 0 1px rgba(var(--accent-rgb),0.12);
-            animation: alertPop 0.16s cubic-bezier(0.34,1.56,0.64,1);
+            animation: alertPop var(--duration-fast) var(--ease-smooth-out);
         }
-        @keyframes alertPop {
-            from { opacity: 0; transform: scale(0.9); }
-            to   { opacity: 1; transform: scale(1); }
+        @keyframes alertPop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+        @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes popIn { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+        @keyframes pageIn { from { opacity: 0; transform: translateX(8px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+        /* 視窗開啟：背景淡入、內容 0.96 → 1；關閉較快（有 .visible 開關的視窗才做得到淡出） */
+        .custom-alert-overlay, .custom-confirm-overlay, .update-notice-overlay, .sub-modal-overlay { animation: overlayIn var(--duration-fast) var(--ease-smooth-out); }
+        .sub-modal-overlay > .sub-modal-box { animation: alertPop var(--duration-fast) var(--ease-smooth-out); }
+        .custom-alert-overlay, .custom-confirm-overlay, .update-notice-overlay {
+            transition: opacity var(--duration-quick) var(--ease-smooth-out), display var(--duration-quick) allow-discrete;
         }
+        .custom-alert-overlay:not(.visible), .custom-confirm-overlay:not(.visible), .update-notice-overlay:not(.visible) { opacity: 0; pointer-events: none; }
+        /* 下拉、選擇器：從上方輕微放大淡入 */
+        .dt-popup, .sector-popup, .rp-suggest-box { animation: popIn var(--duration-fast) var(--ease-smooth-out); transform-origin: top center; }
+        /* 切換主分頁：內容從右側 8px 滑入＋淡入 */
+        #panelFleet, #panelRoute, #panelGear, #panelCraft, #panelSeamap { animation: pageIn var(--duration-fast) var(--ease-smooth-out); }
         .custom-alert-body {
             display: flex; align-items: center; gap: 12px;
         }
@@ -2427,7 +2502,7 @@ window.UI_ACTIONS = {
             background: var(--accent-color); color: #fff; border: none;
             padding: 6px 18px; border-radius: 7px; font-size: 13px;
             font-weight: 700; cursor: pointer; flex-shrink: 0;
-            transition: opacity 0.15s;
+            transition: opacity var(--duration-quick) var(--ease-smooth-out);
         }
         .custom-alert-btn:hover { opacity: 0.85; }
         body.light-mode .custom-alert-box { border-color: #dde3ec; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
@@ -2445,7 +2520,7 @@ window.UI_ACTIONS = {
             border-radius: 14px; width: 100%; max-width: 440px; max-height: 80vh;
             display: flex; flex-direction: column;
             box-shadow: 0 16px 48px rgba(0,0,0,0.55), 0 0 0 1px rgba(var(--accent-rgb),0.12);
-            animation: alertPop 0.16s cubic-bezier(0.34,1.56,0.64,1);
+            animation: alertPop var(--duration-fast) var(--ease-smooth-out);
         }
         .update-notice-head {
             display: flex; align-items: center; gap: 8px;
@@ -2477,7 +2552,7 @@ window.UI_ACTIONS = {
         .update-notice-btn {
             background: var(--accent-color); color: #fff; border: none;
             padding: 8px 22px; border-radius: 8px; font-size: 14px; font-weight: 700;
-            cursor: pointer; transition: opacity 0.15s; font-family: inherit;
+            cursor: pointer; transition: opacity var(--duration-quick) var(--ease-smooth-out); font-family: inherit;
         }
         .update-notice-btn:hover { opacity: 0.85; }
 
@@ -2492,7 +2567,7 @@ window.UI_ACTIONS = {
             border-radius: 12px; padding: 20px 22px;
             min-width: 260px; max-width: 360px; width: 90%;
             box-shadow: 0 16px 48px rgba(0,0,0,0.55), 0 0 0 1px rgba(var(--accent-rgb),0.12);
-            animation: alertPop 0.16s cubic-bezier(0.34,1.56,0.64,1);
+            animation: alertPop var(--duration-fast) var(--ease-smooth-out);
             display: flex; flex-direction: column; gap: 14px;
         }
         body.light-mode .custom-confirm-box { border-color: #dde3ec; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
@@ -2524,6 +2599,9 @@ window.UI_ACTIONS = {
         .rd-up { color: #4caf7d; font-weight: 800; opacity: 1; }
         .rd-eta { text-align: right; font-size: 15px; font-weight: 800; color: var(--accent-color); white-space: nowrap; font-variant-numeric: tabular-nums; }
         .rd-eta small { display: block; font-size: 11px; font-weight: 600; opacity: .7; color: var(--text-color); }
+        .rd-notes { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; opacity: .85; }
+        .rd-notes li.warn { color: #e0a040; opacity: 1; }
+        .rd-notes .ic { width: 14px; height: 14px; vertical-align: -2px; }
         .rd-skip { margin-top: 12px; padding: 9px 12px; border-radius: 10px; background: rgba(224,160,64,.1); border: 1px solid rgba(224,160,64,.35); font-size: 13px; }
         .rd-skip-t { font-weight: 800; color: #e0a040; margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
         body.light-mode .rd-skip-t { color: #a35f00; }
@@ -2533,13 +2611,13 @@ window.UI_ACTIONS = {
             background: var(--edit-bg); color: var(--text-color);
             border: 1px solid var(--edit-border); padding: 6px 16px;
             border-radius: 7px; font-size: 13px; font-weight: 700;
-            cursor: pointer; transition: opacity 0.15s;
+            cursor: pointer; transition: opacity var(--duration-quick) var(--ease-smooth-out);
         }
         .custom-confirm-cancel:hover { opacity: 0.75; }
         .custom-confirm-ok {
             background: #c0392b; color: #fff; border: none;
             padding: 6px 18px; border-radius: 7px; font-size: 13px;
-            font-weight: 700; cursor: pointer; transition: opacity 0.15s;
+            font-weight: 700; cursor: pointer; transition: opacity var(--duration-quick) var(--ease-smooth-out);
         }
         .custom-confirm-ok:hover { opacity: 0.85; }
         #customConfirmOverlay.tone-primary .custom-confirm-ok { background: var(--accent-color); color: #fff; }
@@ -2629,7 +2707,7 @@ window.UI_ACTIONS = {
             font-weight: 700;
             cursor: pointer;
             white-space: nowrap;
-            transition: all 0.18s;
+            transition: background-color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out), opacity var(--duration-quick) var(--ease-smooth-out), transform var(--duration-quick) var(--ease-smooth-out);
             flex-shrink: 0;
         }
         .rp-reset-btn:hover {
@@ -2660,7 +2738,7 @@ window.UI_ACTIONS = {
         .fleet-empty-ico { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; background: rgba(var(--accent-rgb), .12); color: var(--accent-color); }
         .fleet-empty-title { font-size: 17px; font-weight: 700; }
         .fleet-empty-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-        .fleet-empty-btn { min-height: 40px; padding: 8px 18px; border-radius: 10px; border: 1px solid var(--edit-border); background: transparent; color: var(--text-color); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
+        .fleet-empty-btn { min-height: 40px; padding: 8px 18px; border-radius: 10px; border: 1px solid var(--edit-border); background: transparent; color: var(--text-color); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out); }
         .fleet-empty-btn:hover { border-color: var(--accent-color); background: rgba(var(--accent-rgb), .08); }
         .fleet-empty-btn.primary { background: var(--accent-color); border-color: var(--accent-color); color: #fff; }
         .fleet-empty-btn.primary:hover { filter: brightness(1.08); background: var(--accent-color); }
@@ -2673,17 +2751,17 @@ window.UI_ACTIONS = {
         #panelFleet.room-readonly .fleet-empty-acts, #panelFleet.room-readonly .fleet-empty-kbd { display: none; }
         #toastBox { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 100000; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
         @media (max-width: 768px) { #toastBox { bottom: 84px; } }
-        .toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; min-width: 200px; max-width: min(92vw, 460px); padding: 10px 14px; border-radius: 10px; background: var(--card-color); color: var(--text-color); border: 1px solid var(--edit-border); box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 14px; animation: toastIn .18s ease-out; }
-        .toast.out { opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
+        .toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; min-width: 200px; max-width: min(92vw, 460px); padding: 10px 14px; border-radius: 10px; background: var(--card-color); color: var(--text-color); border: 1px solid var(--edit-border); box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 14px; animation: toastIn var(--duration-fast) var(--ease-smooth-out); }
+        .toast.out { opacity: 0; transform: translateY(6px) scale(0.98); transition: opacity var(--duration-medium) var(--ease-smooth-out), transform var(--duration-medium) var(--ease-smooth-out); }
         .toast-ico { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; background: #4caf7d; }
         .toast-warning .toast-ico { background: #e0904a; }
         .toast-info .toast-ico { background: var(--accent-color); }
         .toast-txt { flex: 1; }
         .toast-act { border: 0; background: transparent; color: var(--accent-color); font: inherit; font-weight: 800; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
         .toast-act:hover { background: rgba(var(--accent-rgb), .12); }
-        @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-        .field-invalid, .field-invalid:focus { border-color: #ff6b6b !important; box-shadow: 0 0 0 3px rgba(255, 107, 107, .25) !important; animation: fieldShake .3s; }
-        @keyframes fieldShake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(8px) scale(0.96); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+        .field-invalid, .field-invalid:focus { border-color: #ff6b6b !important; box-shadow: 0 0 0 3px rgba(255, 107, 107, .25) !important; animation: fieldShake var(--duration-slow) var(--ease-smooth-out); }
+        @keyframes fieldShake { 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }
         /* 按下去的回饋 */
         button:not(:disabled):active, [role=button]:active, .card-icon-btn:active { filter: brightness(.88); }
         /* 船艇設定：取消／儲存固定在視窗底部，不用捲到最下面才看得到 */
@@ -2693,7 +2771,7 @@ window.UI_ACTIONS = {
         @media (max-width: 640px) { .an-mini-mode { min-height: 30px; padding: 4px 8px; } .an-mini-switch { min-height: 30px; } }
 
         /* ── 欄位說明問號圖示 ── */
-        .gp-th-help { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #666; color: #666; font-size: 9px; font-weight: 700; font-style: normal; line-height: 1; cursor: default; margin-left: 4px; vertical-align: middle; flex-shrink: 0; user-select: none; transition: border-color 0.15s, color 0.15s; }
+        .gp-th-help { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #666; color: #666; font-size: 9px; font-weight: 700; font-style: normal; line-height: 1; cursor: default; margin-left: 4px; vertical-align: middle; flex-shrink: 0; user-select: none; transition: border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out); }
         .gp-th-help:hover { border-color: #aaa; color: #aaa; }
         body.light-mode .gp-th-help { border-color: #b2bec3; color: #b2bec3; }
         body.light-mode .gp-th-help:hover { border-color: #636e72; color: #636e72; }
@@ -2818,7 +2896,7 @@ window.UI_ACTIONS = {
         .gp-send-btn {
             background: var(--accent-color); color: #fff; border: none;
             padding: 7px 18px; border-radius: 7px; font-size: 13px; font-weight: 700;
-            cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+            cursor: pointer; transition: opacity var(--duration-quick) var(--ease-smooth-out), transform var(--duration-quick) var(--ease-smooth-out);
             box-shadow: 0 2px 6px rgba(var(--accent-rgb),0.3);
         }
         .gp-send-btn:disabled { opacity: 0.38; cursor: not-allowed; box-shadow: none; }
@@ -2831,7 +2909,7 @@ window.UI_ACTIONS = {
             display: inline-flex; align-items: center; gap: 5px;
             background: transparent; border: 1px solid var(--accent-color); color: var(--accent-color);
             cursor: pointer; padding: 3px 12px; border-radius: 6px; font-size: 12px; font-weight: 700;
-            transition: background-color 0.15s, transform 0.1s;
+            transition: background-color var(--duration-quick) var(--ease-smooth-out), transform var(--duration-quick) var(--ease-smooth-out);
             margin-left: auto; flex-shrink: 0;
         }
         .rp-use-route-btn:hover { background: var(--accent-color); color: #fff; }
@@ -2900,7 +2978,70 @@ window.UI_ACTIONS = {
             user-select: none;
         }
         .craft-inv-cat-row:first-child td { border-top: none; }
-        .craft-group-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 8px; }
+        .craft-group-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; }
+        /* 配件製作：市場估算價格 */
+        .craft-mkt { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; flex-wrap: wrap; }
+        .craft-mkt select { background: var(--card-color); color: var(--text-color); border: 1px solid rgba(255,255,255,0.15); border-radius: 7px; padding: 3px 6px; font: inherit; font-size: 12.5px; }
+        body.light-mode .craft-mkt select { border-color: rgba(0,0,0,0.15); }
+        .craft-mkt select option { background: #26252c; color: #f2f2f2; } body.light-mode .craft-mkt select option { background: #fff; color: #222; }
+        .craft-mkt-note { font-size: 12px; color: #999; } body.light-mode .craft-mkt-note { color: #666; }
+        /* 市場價格：載入中閃爍，載入完成淡入 */
+        @keyframes mktIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes mktWait { 0%, 100% { opacity: .3; } 50% { opacity: .9; } }
+        .mk-in { animation: mktIn var(--duration-very-slow) var(--ease-smooth-out) both; }
+        /* 配件製作：市場價格開關時，表格平滑變形 */
+        @keyframes mktOut { to { opacity: 0; } }
+        .mk-out { animation: mktOut var(--duration-medium) var(--ease-smooth-out) both; pointer-events: none; }
+        .craft-inv-pt.mk-in, .craft-inv-pw.mk-in { animation-delay: var(--duration-stagger); }
+        .sm-pr.ld, .mk-wait { animation: mktWait 1.1s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .mk-in, .sm-pr.ld, .mk-wait { animation: none; } }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+        }
+        .craft-inv-pu, .craft-inv-pt { text-align: right; white-space: nowrap; font-size: 12px; font-weight: 700; color: #e9c46a; font-variant-numeric: tabular-nums; padding-left: 4px !important; padding-right: 2px !important; }
+        .craft-inv-pt { opacity: .85; }
+        body.light-mode .craft-inv-pu, body.light-mode .craft-inv-pt { color: #9a6200; }
+        .craft-inv-pu.na, .craft-inv-pt.na, body.light-mode .craft-inv-pu.na, body.light-mode .craft-inv-pt.na { color: #888; font-weight: 500; font-size: 11.5px; }
+        .craft-inv-pw { white-space: nowrap; font-size: 11.5px; color: #999; padding-left: 5px !important; padding-right: 0 !important; }
+        body.light-mode .craft-inv-pw { color: #666; }
+        .craft-inv-th-pw { text-align: left !important; font-size: 11px !important; padding-left: 6px !important; }
+        /* 繁中服多一欄「最低」：名稱太長時換行（價格仍在同一列），欄距縮小 */
+        .craft-mat-cols.craft-mkt-dc .craft-inv-name { white-space: normal; line-height: 1.25; word-break: keep-all; }
+        /* 欄寬不夠時（螢幕較窄）：先藏「最低」，再藏素材欄的「目標」（缺少已經算好），名稱不會被擠成直排 */
+        .craft-mkt-on .craft-mat-col { container-type: inline-size; }
+        @container (max-width: 359px) {
+            .craft-inv-pw, .craft-inv-th-pw { display: none; }
+            .craft-mat-cols.craft-mkt-dc .craft-mat-col:first-child .craft-inv-name { width: auto; max-width: 92px; }
+        }
+        @container (max-width: 329px) {
+            .craft-inv-target:not(.craft-inv-target-gear), .craft-mat-col:not(:first-child) .craft-inv-th-target { display: none; }
+        }
+        /* 開價格後四欄放不下時，改成兩欄兩列（上：配件、成品素材；下：半成品、基礎素材） */
+        .craft-mat-cols-wrap { container: craftwrap / inline-size; }
+        @container craftwrap (max-width: 1379px) {
+            .craft-mat-cols.craft-mkt-on { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; min-width: 0 !important; }
+        }
+        @container craftwrap (max-width: 1479px) {
+            .craft-mat-cols.craft-mkt-dc { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; min-width: 0 !important; }
+        }
+        @container craftwrap (min-width: 641px) and (max-width: 1479px) {
+            .craft-mat-cols.craft-mkt-dc .craft-mat-col:nth-child(-n+2) { border-bottom: 1px solid var(--edit-border); }
+            .craft-mat-cols.craft-mkt-dc .craft-mat-col:nth-child(2n) { border-right: none; }
+            .craft-mat-cols-wrap .craft-mat-cols.craft-mkt-dc .craft-mat-col:first-child .craft-inv-name { width: auto; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: inherit; }
+        }
+        @container craftwrap (min-width: 641px) and (max-width: 1379px) {
+            .craft-mat-cols.craft-mkt-on .craft-mat-col:nth-child(-n+2) { border-bottom: 1px solid var(--edit-border); }
+            .craft-mat-cols.craft-mkt-on .craft-mat-col:nth-child(2n) { border-right: none; }
+            .craft-mat-cols.craft-mkt-on .craft-mat-col:first-child .craft-inv-name { max-width: 180px; }
+        }
+        .craft-mat-cols.craft-mkt-dc .craft-mat-col:first-child .craft-inv-name { width: 66px; max-width: 66px; word-break: keep-all; font-size: 13.5px; white-space: normal; overflow: visible; text-overflow: clip; }
+        .craft-mat-cols.craft-mkt-dc .craft-inv-pu, .craft-mat-cols.craft-mkt-dc .craft-inv-pt { padding-left: 2px !important; font-size: 11.5px; }
+        .craft-inv-th-pu, .craft-inv-th-pt { text-align: right !important; font-size: 11px !important; padding-left: 4px !important; padding-right: 2px !important; }
+        .craft-mkt-on .craft-mat-col:first-child .craft-inv-name { max-width: 92px; }
+        .craft-mat-col-cost { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: #e9c46a; letter-spacing: 0; }
+        body.light-mode .craft-mat-col-cost { color: #9a6200; }
+        .craft-mat-col-cost:empty { display: none; }
+        .craft-mat-col-cost small { font-weight: 500; color: #888; margin-left: 3px; }
         .craft-group-label { font-size: 13px; opacity: .7; }
         body.light-mode .craft-inv-cat-row td {
             background: rgba(var(--accent-rgb),0.10);
@@ -2965,6 +3106,49 @@ window.UI_ACTIONS = {
             vertical-align: middle;
         }
         body.light-mode .craft-inv-name { color: #3a3f4a; }
+        .craft-npc-tag { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 1px 6px; border-radius: 5px; border: 1px solid rgba(var(--accent-rgb), .55); background: rgba(var(--accent-rgb), .14); color: var(--accent-color); font: 700 10.5px/1.4 inherit; letter-spacing: .3px; cursor: pointer; white-space: nowrap; transition: background-color var(--duration-quick) var(--ease-smooth-out); }
+        .craft-npc-tag:hover, .craft-npc-tag[aria-expanded="true"] { background: var(--accent-color); color: #fff; }
+        /* 欄位太窄時，NPC／兌換標籤換到名稱下一行，不撐寬欄位 */
+        .craft-mat-col { container-type: inline-size; }
+        @container (max-width: 400px) { .craft-inv-name:has(.craft-npc-tag) { white-space: normal; } .craft-inv-name .craft-npc-tag { margin-left: 0; margin-top: 2px; display: table; } }
+        .craft-npc-tag.ex { border-color: rgba(233,196,106,.6); background: rgba(233,196,106,.14); color: #e9c46a; }
+        .craft-npc-tag.ex:hover, .craft-npc-tag.ex[aria-expanded="true"] { background: #e9c46a; color: #222; }
+        body.light-mode .craft-npc-tag.ex { color: #9a6200; border-color: rgba(154,98,0,.5); }
+        #craftNpcPop { position: fixed; z-index: 10002; width: 600px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); box-sizing: border-box; padding: 12px; border-radius: 12px; background: var(--card-color); border: 1px solid var(--edit-border); box-shadow: 0 12px 32px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: var(--text-color); animation: popIn var(--duration-fast) var(--ease-smooth-out); }
+        #craftNpcPop.cnp-sheet { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 86vh; }
+        #craftNpcPop .cnp-head { display: flex; align-items: baseline; gap: 8px; padding-right: 26px; position: relative; }
+        #craftNpcPop .cnp-head b { font-size: 14.5px; }
+        #craftNpcPop .cnp-n { font-size: 11.5px; opacity: .6; }
+        #craftNpcPop .cnp-x { position: absolute; right: -4px; top: -4px; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: inherit; opacity: .6; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+        #craftNpcPop .cnp-x:hover { opacity: 1; background: color-mix(in srgb, var(--text-color) 8%, transparent); }
+        #craftNpcPop .cnp-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; min-height: 0; align-items: start; }
+        #craftNpcPop .cnp-list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; padding-right: 2px; }
+        #craftNpcPop.cnp-sheet .cnp-body { grid-template-columns: 1fr; }
+        #craftNpcPop.cnp-sheet .cnp-list { max-height: 38vh; }
+        #craftNpcPop.cnp-sheet .cnp-map-wrap { max-width: 320px; width: 100%; justify-self: center; }
+        #craftNpcPop .cnp-grp { display: flex; flex-direction: column; gap: 3px; }
+        #craftNpcPop .cnp-ghead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 0 2px 2px; }
+        #craftNpcPop .cnp-k { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--text-color) 10%, transparent); }
+        #craftNpcPop .cnp-cost { font-size: 12.5px; font-weight: 700; color: #e9c46a; }
+        body.light-mode #craftNpcPop .cnp-cost { color: #9a6200; }
+        #craftNpcPop .cnp-cheap { font-style: normal; padding: 0 6px; border-radius: 999px; background: var(--success-color); color: #fff; font-size: 11px; }
+        #craftNpcPop .cnp-req, #craftNpcPop .cnp-gnpc { font-size: 11.5px; opacity: .7; }
+        #craftNpcPop .cnp-gnpc { margin-left: auto; }
+        #craftNpcPop .cnp-shop { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; padding: 5px 9px; border-radius: 7px; border: 1px solid transparent; background: color-mix(in srgb, var(--text-color) 4%, transparent); color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; transition: border-color var(--duration-quick) var(--ease-smooth-out), background-color var(--duration-quick) var(--ease-smooth-out); }
+        #craftNpcPop .cnp-shop:hover { background: color-mix(in srgb, var(--text-color) 8%, transparent); }
+        #craftNpcPop .cnp-shop[aria-pressed="true"] { border-color: var(--accent-color); background: rgba(var(--accent-rgb), .12); }
+        #craftNpcPop .cnp-where small { margin-left: 6px; opacity: .6; font-size: 11px; white-space: nowrap; display: inline-block; }
+        #craftNpcPop .cnp-shop b { flex: none; color: var(--accent-color); font-variant-numeric: tabular-nums; font-size: 12px; }
+        @media (max-width: 760px) { #craftNpcPop:not(.cnp-sheet) .cnp-body { grid-template-columns: 1fr; } }
+        #craftNpcPop .cnp-map.cnp-nomap { aspect-ratio: auto; min-height: 140px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--text-color) 5%, transparent); border: 1px dashed var(--edit-border); }
+        #craftNpcPop .cnp-nomap > div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px; text-align: center; font-size: 12.5px; line-height: 1.5; }
+        #craftNpcPop .cnp-nomap span { opacity: .75; }
+        #craftNpcPop .cnp-map { position: relative; width: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #c9b98f; }
+        #craftNpcPop .cnp-map-in { position: absolute; inset: 0; }
+        #craftNpcPop .cnp-map img { width: 100%; height: 100%; display: block; }
+        #craftNpcPop .cnp-pin { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #e63946; border: 2px solid #fff; box-shadow: 0 0 0 4px rgba(230,57,70,.35), 0 2px 6px rgba(0,0,0,.5); animation: cnpPulse 1.6s var(--ease-smooth-out) infinite; }
+        @keyframes cnpPulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(230,57,70,.45), 0 2px 6px rgba(0,0,0,.5); } 50% { box-shadow: 0 0 0 9px rgba(230,57,70,0), 0 2px 6px rgba(0,0,0,.5); } }
+        @media (prefers-reduced-motion: reduce) { #craftNpcPop .cnp-pin { animation: none; } }
         .craft-inv-owned-cell { text-align: center; width: 42px; }
         .craft-inv-owned {
             width: 36px; background: var(--edit-bg); border: 1px solid var(--edit-border);
@@ -3107,7 +3291,7 @@ window.UI_ACTIONS = {
         }
         body.light-mode .craft-grid-table .craft-row-head { color: #666; }
         .craft-grid-cell {
-            cursor: pointer; transition: background 0.12s, color 0.12s;
+            cursor: pointer; transition: background var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
             font-weight: 700; color: var(--text-color); font-size: 14px;
         }
         .craft-grid-cell:hover { background: rgba(var(--accent-rgb),0.18); color: var(--accent-color); }
@@ -3151,19 +3335,24 @@ window.UI_ACTIONS = {
             flex: 1; background: var(--edit-bg); border: none; cursor: pointer;
             color: var(--text-color); font-size: 9px; line-height: 1;
             padding: 0 5px; display: flex; align-items: center; justify-content: center;
-            transition: background 0.1s, color 0.1s;
+            transition: background var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
         }
         .num-spinner-btns button:first-child { border-bottom: 1px solid var(--edit-border); }
         .num-spinner-btns button:hover { background: var(--accent-color); color: #fff; }
         body.light-mode .num-spinner { border-color: #ccc; }
         body.light-mode .num-spinner-btns { border-left-color: #ccc; }
         body.light-mode .num-spinner-btns button { border-bottom-color: #ccc; color: #444; }
+        /* 船艇設定的等級：高度和旁邊的輸入框一致 */
+        .cfg-lv-spin { height: 30px; box-sizing: border-box; }
+        .cfg-lv-spin:focus-within { border-color: var(--accent-color); }
+        .cfg-lv-spin input[type="text"] { width: 52px; font-size: 14px; font-weight: 400; padding: 0 4px; }
+        .cfg-lv-spin .num-spinner-btns button { padding: 0 7px; font-size: 9px; }
         .craft-clear-btn {
             display: inline-flex; align-items: center; gap: 4px;
             background: #3a2020; color: #ff7070;
             border: 1px solid #6a3535; border-radius: 8px;
             padding: 5px 13px; font-size: 13px; font-weight: 700;
-            cursor: pointer; white-space: nowrap; transition: opacity 0.15s, background 0.15s;
+            cursor: pointer; white-space: nowrap; transition: opacity var(--duration-quick) var(--ease-smooth-out), background var(--duration-quick) var(--ease-smooth-out);
         }
         .craft-clear-btn:hover { background: #c0392b; color: #fff; border-color: #c0392b; }
         body.light-mode .craft-clear-btn { background: #fde8e8; color: #c0392b; border-color: #f5b7b1; }
@@ -3186,7 +3375,7 @@ window.UI_ACTIONS = {
         body, .timer-card, .rp-section,
         .collapsible-btn, .left-panel, .right-panel,
         .rp-panel-tabs, .rp-panel-tab {
-            transition: background-color 0.22s ease, border-color 0.18s ease, color 0.18s ease;
+            transition: background-color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
         }
 
         /* ── 分頁列橫向捲動 ── */
@@ -3307,7 +3496,7 @@ window.UI_ACTIONS = {
                 border: none;
                 background: transparent;
                 gap: 3px;
-                transition: opacity 0.15s;
+                transition: opacity var(--duration-quick) var(--ease-smooth-out);
             }
             .mob-nav-item .mob-nav-icon {
                 font-size: 20px;
@@ -3318,7 +3507,7 @@ window.UI_ACTIONS = {
                 color: #666;
                 font-weight: 500;
                 white-space: nowrap;
-                transition: color 0.15s;
+                transition: color var(--duration-quick) var(--ease-smooth-out);
             }
             .mob-nav-item.active .mob-nav-label {
                 color: #82aaff;
@@ -3407,7 +3596,7 @@ window.UI_ACTIONS = {
 
             /* 素材列表 Tab 切換 */
             .craft-mob-tabs { display: flex !important; background: var(--edit-bg); border-bottom: 1px solid var(--edit-border); }
-            .craft-mob-tab { flex: 1; padding: 9px 4px; font-size: 11.5px; font-weight: 700; color: #888; text-align: center; cursor: pointer; border: none; background: transparent; border-bottom: 2px solid transparent; white-space: nowrap; transition: color 0.15s, border-color 0.15s; }
+            .craft-mob-tab { flex: 1; padding: 9px 4px; font-size: 11.5px; font-weight: 700; color: #888; text-align: center; cursor: pointer; border: none; background: transparent; border-bottom: 2px solid transparent; white-space: nowrap; transition: color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out); }
             .craft-mob-tab.active { color: var(--accent-color); border-bottom-color: var(--accent-color); }
             .craft-mat-cols { display: block !important; min-width: 0 !important; }
             .craft-mat-col { display: none !important; border-right: none; }
@@ -3499,9 +3688,9 @@ window.UI_ACTIONS = {
             .rail-btn {
                 position: relative; width: 64px; padding: 7px 0 6px; border: 0; border-radius: 12px; background: transparent;
                 color: #9a9a9a; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px;
-                font-family: inherit; transition: background 0.15s, color 0.15s;
+                font-family: inherit; transition: background var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out);
             }
-            .rail-ico { font-size: 19px; line-height: 1; filter: grayscale(0.35); transition: filter 0.15s, transform 0.15s; }
+            .rail-ico { font-size: 19px; line-height: 1; filter: grayscale(0.35); transition: filter var(--duration-quick) var(--ease-smooth-out), transform var(--duration-quick) var(--ease-smooth-out); }
             .rail-lbl { font-size: 11px; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap; }
             .rail-btn:hover { background: rgba(var(--accent-rgb),0.12); color: var(--text-color); }
             .rail-btn:hover .rail-ico { filter: none; transform: translateY(-1px); }
@@ -3526,9 +3715,9 @@ window.UI_ACTIONS = {
                 position: fixed; top: 0; bottom: 0; left: 76px; width: min(440px, calc(100vw - 96px)); flex: none;
                 overflow-y: auto; z-index: 940; padding: 0 20px 24px; background: var(--bg-color);
                 border-right: 1px solid rgba(255,255,255,0.08); box-shadow: 10px 0 32px rgba(0,0,0,0.4);
-                transform: translateX(-105%); visibility: hidden; transition: transform 0.2s ease, visibility 0.2s;
+                transform: translateX(-105%); visibility: hidden; transition: transform var(--duration-medium) var(--ease-smooth-out), visibility var(--duration-medium);
             }
-            .page-layout .left-panel.open { transform: none; visibility: visible; }
+            .page-layout .left-panel.open { transform: none; visibility: visible; transition-duration: var(--duration-slow); }
             #deskDrawerBackdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 930; background: rgba(0,0,0,0.3); }
             .drawer-head {
                 display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
@@ -3915,7 +4104,7 @@ window.icHtml = function (t) {
             <button type="button" class="drawer-close" id="drawerClose" aria-label="關閉面板" title="關閉（Esc）"><svg class="ic ic-x" aria-hidden="true"><use href="#i-x"/></svg></button>
         </div>
         <div class="header-wrapper">
-            <h1><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器2.4.5 <span>阿緋@鳳凰</span></h1>
+            <h1><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器2.4.6 <span>阿緋@鳳凰</span></h1>
             <!-- 控制列 -->
             <div class="lp-controls">
                 <button type="button" class="lp-icon-btn u1" data-on-click="a11" title="使用說明" aria-label="使用說明"><svg class="ic ic-book-open" aria-hidden="true"><use href="#i-book-open"/></svg></button>
@@ -4108,6 +4297,22 @@ window.icHtml = function (t) {
             <button type="button" class="collapsible-btn" data-on-click="a36" aria-expanded="false" aria-controls="content4"><span>+</span> 開發日記</button>
             <div id="content4" class="content">
                 <div class="u38" style="color: var(--text-color);">
+                   <div class="u39" style="color: var(--accent-color);"><svg class="ic ic-calendar-days" aria-hidden="true"><use href="#i-calendar-days"/></svg> 2026/11/29　v2.4.6</div>
+                    <ul class="u40">
+                        <li>配件製作新增「市場估算價格」開關：顯示素材單價、缺少數量的總價，欄位標題顯示還差多少 gil</li>
+                        <li>配件製作：選繁中服時顯示最便宜的伺服器（排除異常低價）；伺服器選擇和海圖設定分開</li>
+                        <li>市場價格改為分批同時查詢並暫存，載入從約 5 秒縮短到約 1 秒，重新打開幾乎立刻顯示</li>
+                        <li>配件製作：標示可以向 NPC 購買或用道具兌換的素材，列出全部地點、區域、座標與地圖</li>
+                        <li>兌換來源包含軍票（含軍階條件）、工票、神典石、友好部族貨幣、阿爾基克薰衣草、虛無界風茄；住宅區與房屋內可雇用的商人也會列出</li>
+                        <li>船名旁新增編輯圖示：可設定是否顯示等級、配件，並寫備註</li>
+                        <li>自動導航「開圖」：開圖的來源地點等級不夠時，改走練級路線並提示需要的等級</li>
+                        <li>單艘再出發改用和群組再出發相同的確認畫面</li>
+                        <li>艦隊條列：平板橫向時維持一排顯示，標題與內容對齊</li>
+                        <li>船艇設定的等級旁加上上下箭頭</li>
+                        <li>參考 transitions.dev 調整整體轉場：視窗、分頁、提示訊息；價格欄位開關時高度與欄位平滑過渡、逐列出現</li>
+                        <li>修正：手機開海圖設定時頁面比螢幕寬、會左右晃動</li>
+                        <li>修正：推播開關在淺色配色下沒有顯示綠色</li>
+                    </ul>
                    <div class="u39" style="color: var(--accent-color);"><svg class="ic ic-calendar-days" aria-hidden="true"><use href="#i-calendar-days"/></svg> 2026/11/21　v2.4.5</div>
                     <ul class="u40">
                         <li>新增「海圖設定」分頁：在遊戲海圖上點海點開關，連線顯示解鎖順序</li>
@@ -4347,7 +4552,7 @@ window.icHtml = function (t) {
 
     <!-- ══ RIGHT PANEL ══ -->
     <div class="right-panel">
-        <div class="desk-brand" aria-hidden="true"><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器 <span>2.4.5・阿緋@鳳凰</span></div>
+        <div class="desk-brand" aria-hidden="true"><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器 <span>2.4.6・阿緋@鳳凰</span></div>
         <!-- 分頁切換列 -->
         <div class="rp-panel-tabs" id="rpPanelTabs" role="tablist" aria-label="主要功能">
             <button type="button" class="rp-panel-tab active" id="tabFleet" role="tab" aria-controls="panelFleet" aria-selected="true" data-on-click="a37"><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> 潛水艇艦隊 <span class="u43" id="fleetCount" style="background: rgba(var(--accent-rgb),0.2); color: var(--accent-color); border: 1px solid #555; border-radius: 6px; display: inline-block; min-width: 36px;">0 艘</span></button>
@@ -4849,7 +5054,13 @@ window.icHtml = function (t) {
             </div>
             <div class="edit-group">
                 <span class="edit-label">等級</span>
-                <input type="text" class="edit-input" id="cfg-level" style="width:70px;">
+                <div class="num-spinner cfg-lv-spin">
+                    <input type="text" inputmode="numeric" id="cfg-level" aria-label="等級">
+                    <div class="num-spinner-btns">
+                        <button type="button" data-on-click="a198" title="增加" aria-label="等級加一">▲</button>
+                        <button type="button" data-on-click="a199" title="減少" aria-label="等級減一">▼</button>
+                    </div>
+                </div>
             </div>
             <div class="edit-group">
                 <span class="edit-label">本級經驗（選填）</span>
@@ -5350,7 +5561,7 @@ function showToast(msg, opts) {
     const txt = document.createElement('span'); txt.className = 'toast-txt'; txt.innerHTML = icHtml(msg);
     el.append(ico, txt);
     let timer;
-    const close = () => { clearTimeout(timer); el.classList.add('out'); setTimeout(() => el.remove(), 200); };
+    const close = () => { clearTimeout(timer); el.classList.add('out'); setTimeout(() => el.remove(), 350); };
     if (opts.action) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = opts.action.label;
         b.addEventListener('click', () => { close(); opts.action.fn(); });
@@ -5591,29 +5802,36 @@ window.showConfirm = showConfirm;
     // ── 更新內容通知（每位使用者、每個瀏覽器只顯示一次）──
     // 之後要再通知：改 id 與 items，所有人就會再看到一次
     const UPDATE_NOTICE = {
-        id: '2.4.5',
-        title: '🆕 2.4.5 更新',
-        date: '2026/11/21',
+        id: '2.4.6',
+        title: '🆕 2.4.6 更新',
+        date: '2026/11/29',
         pages: [
-            { tab: '海圖設定', icon: 'map', title: '新增「海圖設定」分頁',
-              lead: '上方分頁「潛水艇艦隊」旁邊（手機在底部「海圖」）',
-              items: ['在遊戲海圖上直接點海點開關，連線顯示解鎖順序',
-                      '右側列出這張海圖撈得到的物品：遊戲分類、能不能交易、獲得機率',
-                      '選「指定船」就知道等級、探索性能夠不夠撈',
-                      '顯示繁中服近 7 天市場估算價格，可依價格排序'] },
-            { tab: '通知', icon: 'bell', title: '通知與音效合併',
-              lead: '左側工具列 →「通知」',
-              items: ['推播、音效各自一個開關，關掉音效就不會響',
-                      '回港音效增加到 10 種',
-                      '看共同艦隊時，自己的船回港一樣會提醒'] },
+            { tab: '材料價格', icon: 'coins', title: '配件製作：市場估算價格',
+              lead: '配件製作 → 素材清單上方「市場估算價格」開關',
+              items: ['顯示每種素材的單價，以及缺少數量的總價',
+                      '每一欄標題直接顯示還差多少 gil',
+                      '選「繁中服」會多一欄最便宜的伺服器',
+                      '伺服器選擇和海圖設定分開，價格會暫存，第二次打開幾乎立刻顯示'] },
+            { tab: 'NPC／兌換', icon: 'map-pin', title: '標示可以向 NPC 購買或兌換的素材',
+              lead: '素材名稱旁的「NPC」「兌換」標籤，點一下看位置',
+              items: ['列出全部賣家：主城、住宅區、田園郡、房屋內可雇用的商人',
+                      '可兌換：軍票（含軍階）、工票、神典石、友好部族貨幣、阿爾基克薰衣草等',
+                      '顯示 NPC 售價、兌換比例、區域與座標，附地圖標出位置',
+                      'NPC 售價比市場便宜時會特別標示'] },
+            { tab: '艦隊', icon: 'sub', title: '艦隊與自動導航',
+              lead: '潛水艇艦隊分頁',
+              items: ['船名旁的鉛筆圖示：可設定是否顯示等級、配件，也能寫備註',
+                      '自動導航「開圖」：等級不夠時先走練級路線，等級到了自動改回開圖',
+                      '單艘再出發改成和群組再出發相同的確認畫面',
+                      '平板橫向看條列時，每艘船維持一排顯示'] },
             { tab: '其他', icon: 'sparkles', title: '其他改進',
               lead: '完整內容請看左側「日記」。',
-              items: ['艦隊條列在等級後面顯示配件（例如 4改2改5改4改）',
-                      '截圖辨識引擎改成第一次用才下載，打開網頁更快',
-                      '淺色配色下看不清楚的文字已修正',
-                      '修正：配件規劃選「不套用」沒有還原配件、左側海圖和海圖設定不同步'] }
+              items: ['船艇設定的等級旁加上上下箭頭，可以直接調整',
+                      '整體轉場動畫更順，價格欄位開關會平滑展開與收合',
+                      '修正：手機開海圖設定時畫面會左右晃動'] }
         ]
     };
+
 
     let _unPage = 0;
     function renderUpdateNotice() {
@@ -7277,7 +7495,7 @@ window.showConfirm = showConfirm;
         const hasAnyPart = PART_KEYS.some(k => parts[k]);
         const hasLevel = !!LEVEL_STAT_TABLE[String(parseInt(t.level, 10))];
         const lines = [];
-        if (partStr) lines.push(`配件：${partStr}`);
+        if (partStr && t.showParts !== false) lines.push(`配件：${partStr}`);
         if (hasAnyPart || hasLevel) {
             const stats = computeStats(t.level, parts);
             const statPairs = STAT_KEYS.map(k => `${STAT_LABELS[k]}${stats[k]}`);
@@ -7299,13 +7517,82 @@ window.showConfirm = showConfirm;
         const code = PART_KEYS.some(k => parts[k]) ? PART_KEYS.map(k => parts[k] || '-').join('') : '';
         const lpi = document.getElementById(`lpartsin-${id}`);
         if (lpi) { lpi.textContent = code; lpi.title = code ? `配件：${code}（船體・船尾・船首・艦橋）` : ''; }
+        applyNameDisplay(t);
     }
+    // 船名旁的顯示設定：等級、配件、備註（每艘船各自設定）
+    function applyNameDisplay(t) {
+        const card = document.getElementById(`card-${t.id}`);
+        if (!card) return;
+        card.classList.toggle('hide-lv', t.showLevel === false);
+        card.classList.toggle('hide-parts', t.showParts === false);
+        const n = document.getElementById(`note-${t.id}`);
+        if (n) { const v = String(t.note || '').trim(); n.textContent = v; n.hidden = !v; n.title = v; }
+    }
+    let _nameEditId = null;
+    function closeNameEdit() {
+        const pop = document.getElementById('nameEditPop');
+        if (pop) pop.remove();
+        document.querySelectorAll('.name-edit-btn[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+        _nameEditId = null;
+    }
+    function openNameEdit(btn) {
+        const id = btn.dataset.tid;
+        if (_nameEditId === id) { closeNameEdit(); return; }
+        closeNameEdit();
+        const t = getActiveTimers().find(x => x.id === id);
+        if (!t) return;
+        _nameEditId = id;
+        const pop = document.createElement('div');
+        pop.id = 'nameEditPop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '顯示設定與備註');
+        pop.innerHTML = `<div class="nep-title">${escapeHtml(String(t.name || ''))}</div>
+            <label class="nep-row"><input type="checkbox" data-k="showLevel" data-on-change="a203"${t.showLevel === false ? '' : ' checked'}> 顯示等級</label>
+            <label class="nep-row"><input type="checkbox" data-k="showParts" data-on-change="a203"${t.showParts === false ? '' : ' checked'}> 顯示配件</label>
+            <label class="nep-lbl" for="nepNote">備註</label>
+            <textarea id="nepNote" class="edit-input" rows="2" maxlength="60" placeholder="例如：主力撈金、等 3 號回來再換配件" data-on-input="a204">${escapeHtml(String(t.note || ''))}</textarea>
+            <div class="nep-acts"><button type="button" class="nep-all" data-on-click="a205" title="把「顯示等級／顯示配件」的設定套用到目前清單的每一艘船（備註不會複製）">顯示設定套用到全部船</button><button type="button" class="nep-done" data-on-click="a206">完成</button></div>`;
+        document.body.appendChild(pop);
+        btn.setAttribute('aria-expanded', 'true');
+        const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+        let left = Math.min(Math.max(8, r.left - 12), innerWidth - w - 8);
+        let top = r.bottom + 6; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6);
+        pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    }
+    function nameEditTimer() { return _nameEditId ? getActiveTimers().find(x => x.id === _nameEditId) : null; }
+    function nameEditSetFlag(el) {
+        const t = nameEditTimer(); if (!t) return;
+        if (el.checked) delete t[el.dataset.k]; else t[el.dataset.k] = false;
+        saveActiveTimers(); updateConfigSummary(t.id);
+    }
+    let _nameNoteSave = null;
+    function nameEditSetNote(el) {
+        const t = nameEditTimer(); if (!t) return;
+        const v = el.value.slice(0, 60);
+        if (v.trim()) t.note = v; else delete t.note;
+        applyNameDisplay(t);
+        clearTimeout(_nameNoteSave); _nameNoteSave = setTimeout(saveActiveTimers, 400);
+    }
+    function nameEditApplyAll() {
+        const t = nameEditTimer(); if (!t) return;
+        getActiveTimers().forEach(x => {
+            ['showLevel', 'showParts'].forEach(k => { if (t[k] === false) x[k] = false; else delete x[k]; });
+            updateConfigSummary(x.id);
+        });
+        saveActiveTimers();
+        if (typeof showToast === 'function') showToast('已套用到全部船');
+    }
+    document.addEventListener('pointerdown', e => {
+        if (!_nameEditId) return;
+        if (e.target.closest('#nameEditPop, .name-edit-btn')) return;
+        clearTimeout(_nameNoteSave); if (_nameNoteSave) saveActiveTimers(); _nameNoteSave = null;
+        closeNameEdit();
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && _nameEditId) closeNameEdit(); });
     
     function createTimerCard(timer) { 
         const card = document.createElement('div'); 
         card.className = 'timer-card'; 
         card.id = `card-${timer.id}`; 
-        card.innerHTML = `<div class="timer-header" id="header-${timer.id}"><span class="timer-name"><span id="name-${timer.id}">${escapeHtml(String(timer.name||''))}</span> <span class="timer-level" id="level-${timer.id}">${timer.level ? `[${escapeHtml(String(timer.level))}]` : ''}</span><span class="list-parts-in" id="lpartsin-${timer.id}"></span></span><span class="timer-countdown" id="count-${timer.id}">計算中...</span></div><div class="progress-bar-bg" id="bg-${timer.id}"><div class="progress-bar" id="bar-${timer.id}" style="width: 100%"></div></div><div class="timer-footer"><span>出航：<span class="time-highlight">${formatDateTime(timer.startTime)}</span></span><span>回港：<span class="time-highlight target">${formatDateTime(timer.endTime)}</span></span></div><div class="sub-config-summary" id="config-summary-${timer.id}"></div><div class="sub-route-line" id="route-line-${timer.id}"></div><div class="sub-an-line" id="an-line-${timer.id}"></div><div class="delete-btn-wrapper"><select class="card-group-select" id="group-select-${timer.id}" data-tid="${timer.id}" data-on-change="a164">${groupSelectOptionsHtml(timer.group || DEFAULT_GROUP)}</select><div class="card-action-btns"><button class="card-icon-btn btn-route" data-tid="${timer.id}" data-on-click="a165">路線規劃</button><button class="card-icon-btn btn-config" data-tid="${timer.id}" data-on-click="a166">船艇設定</button><button class="card-icon-btn btn-delete" data-tid="${timer.id}" data-on-click="a167" aria-label="刪除 ${escapeHtml(String(timer.name||''))}"><span aria-hidden="true"><svg class="ic ic-trash-2" aria-hidden="true"><use href="#i-trash-2"/></svg></span> 刪除</button></div></div>`; 
+        card.innerHTML = `<div class="timer-header" id="header-${timer.id}"><span class="timer-name"><span id="name-${timer.id}">${escapeHtml(String(timer.name||''))}</span> <span class="timer-level" id="level-${timer.id}">${timer.level ? `[${escapeHtml(String(timer.level))}]` : ''}</span><span class="list-parts-in" id="lpartsin-${timer.id}"></span><button type="button" class="name-edit-btn" data-tid="${timer.id}" data-on-click="a202" title="顯示設定與備註" aria-label="${escapeHtml(String(timer.name||''))} 的顯示設定與備註">${IC('pencil')}</button><span class="timer-note" id="note-${timer.id}"></span></span><span class="timer-countdown" id="count-${timer.id}">計算中...</span></div><div class="progress-bar-bg" id="bg-${timer.id}"><div class="progress-bar" id="bar-${timer.id}" style="width: 100%"></div></div><div class="timer-footer"><span>出航：<span class="time-highlight">${formatDateTime(timer.startTime)}</span></span><span>回港：<span class="time-highlight target">${formatDateTime(timer.endTime)}</span></span></div><div class="sub-config-summary" id="config-summary-${timer.id}"></div><div class="sub-route-line" id="route-line-${timer.id}"></div><div class="sub-an-line" id="an-line-${timer.id}"></div><div class="delete-btn-wrapper"><select class="card-group-select" id="group-select-${timer.id}" data-tid="${timer.id}" data-on-change="a164">${groupSelectOptionsHtml(timer.group || DEFAULT_GROUP)}</select><div class="card-action-btns"><button class="card-icon-btn btn-route" data-tid="${timer.id}" data-on-click="a165">路線規劃</button><button class="card-icon-btn btn-config" data-tid="${timer.id}" data-on-click="a166">船艇設定</button><button class="card-icon-btn btn-delete" data-tid="${timer.id}" data-on-click="a167" aria-label="刪除 ${escapeHtml(String(timer.name||''))}"><span aria-hidden="true"><svg class="ic ic-trash-2" aria-hidden="true"><use href="#i-trash-2"/></svg></span> 刪除</button></div></div>`; 
         // 先停掉這艘船舊卡片的倒數，避免舊計時器把舊卡片又塞回清單（造成重複卡片）
         _timerIntervals.delete(timer.id);
         timerList.appendChild(card); 
@@ -7405,14 +7692,14 @@ window.showConfirm = showConfirm;
     })();
     // ── 條列欄位順序（電腦版，可拖曳；只存在這台裝置）──
     const LIST_COLS = {
-        name:  { full: 'minmax(140px,1fr)', mid: 'minmax(130px,1fr)', area: 'name' },
-        count: { full: 'minmax(108px,.45fr)', mid: 'minmax(104px,.45fr)', area: 'count' },
+        name:  { full: 'minmax(140px,1fr)', mid: 'minmax(130px,1fr)', tab: 'minmax(130px,1fr)', area: 'name' },
+        count: { full: 'minmax(108px,.45fr)', mid: 'minmax(104px,.45fr)', tab: 'minmax(84px,.4fr)', area: 'count' },
         dep:   { full: 'minmax(102px,.45fr)', mid: 'minmax(100px,.45fr)', area: 'dep' },
-        ret:   { full: 'minmax(102px,.45fr)', mid: 'minmax(100px,.45fr)', area: 'ret' },
-        route: { full: 'minmax(280px,1.5fr)', mid: 'minmax(280px,1.5fr)', area: 'route' },
-        an:    { full: 'minmax(160px,.7fr)', mid: 'minmax(150px,.6fr)', area: 'an' },
+        ret:   { full: 'minmax(102px,.45fr)', mid: 'minmax(100px,.45fr)', tab: 'minmax(82px,.4fr)', area: 'ret' },
+        route: { full: 'minmax(280px,1.5fr)', mid: 'minmax(280px,1.5fr)', tab: 'minmax(200px,1.4fr)', area: 'route' },
+        an:    { full: 'minmax(160px,.7fr)', mid: 'minmax(150px,.6fr)', tab: 'minmax(126px,.6fr)', area: 'an' },
         group: { full: 'minmax(124px,.4fr)', mid: null, area: 'group' },
-        act:   { full: '246px', mid: '236px', area: 'act' }
+        act:   { full: '246px', mid: '236px', tab: '192px', area: 'act' }
     };
     const LIST_DEFAULT = ['name', 'count', 'dep', 'ret', 'route', 'an', 'group', 'act'];
     function getListOrder() {
@@ -7433,6 +7720,13 @@ window.showConfirm = showConfirm;
         st.setProperty('--la-full', '"' + o.map(k => LIST_COLS[k].area).join(' ') + '"');
         st.setProperty('--lc-mid', mid.map(k => LIST_COLS[k].mid).join(' '));
         st.setProperty('--la-mid', '"' + mid.map(k => LIST_COLS[k].area).join(' ') + '"');
+        const tab = o.filter(k => LIST_COLS[k].tab);
+        st.setProperty('--lc-tab', tab.map(k => LIST_COLS[k].tab).join(' '));
+        st.setProperty('--la-tab', '"' + tab.map(k => LIST_COLS[k].area).join(' ') + '"');
+        const roTab = tab.filter(k => k !== 'act');
+        st.setProperty('--lc-ro-tab', roTab.map(k => LIST_COLS[k].tab).join(' '));
+        st.setProperty('--la-ro-tab', '"' + roTab.map(k => LIST_COLS[k].area).join(' ') + '"');
+        document.documentElement.dataset.actTab = tab[tab.length - 1] === 'act' ? 'last' : 'mid';
         // 唯讀房間：沒有「操作」「標籤」「再出發」
         const ro = o.filter(k => k !== 'act' && k !== 'group'), C = LIST_COLS;
         st.setProperty('--lc-ro-full', ro.map(k => C[k].roFull || C[k].full).join(' '));
@@ -8130,11 +8424,28 @@ window.showConfirm = showConfirm;
     // ── 市場價格：Universalis 最近 7 天成交（中位數單價、成交筆數）──
     const SM_MKT_KEY = 'sub_mkt_world';
     const SM_MKT_WORLDS = ['陸行鳥', '伊弗利特', '迦樓羅', '利維坦', '鳳凰', '奧汀', '巴哈姆特', '拉姆', '泰坦'];
+    const SM_WORLD_ABBR = { '伊弗利特': '伊弗', '迦樓羅': '迦樓', '利維坦': '利維', '巴哈姆特': '巴哈' };   // 表格空間小時用的簡稱
     let smMktWorld = (() => { try { return localStorage.getItem(SM_MKT_KEY) || '陸行鳥'; } catch (e) { return '陸行鳥'; } })();
     let smSort = 'name';
     let smShipId = (() => { try { return localStorage.getItem('sub_sm_ship') || ''; } catch (e) { return ''; } })();
-    const smPrice = {};   // `${world}|${id}` → { med, n, t } 或 { none: true }
+    const smPrice = {};   // `${world}|${id}` → { med, n, min, max, low? } 或 { none: true } 或 { err: true }
     const smPriceLoading = new Set();
+    // 價格存在本機 1 小時：重新整理、切換分頁都不用再等；超過 1 小時先顯示舊價格，同時在背景更新
+    const MKT_CACHE_KEY = 'sub_mkt_cache', MKT_FRESH = 3600e3, MKT_KEEP = 24 * 3600e3;
+    const smPriceAt = {};   // 同上的 key → 取得時間
+    try {
+        const c = JSON.parse(localStorage.getItem(MKT_CACHE_KEY) || '{}'), now = Date.now();
+        for (const [k, v] of Object.entries(c)) if (v && v[0] && now - v[0] < MKT_KEEP) { smPrice[k] = v[1]; smPriceAt[k] = v[0]; }
+    } catch (e) {}
+    let _mktSaveTimer = null;
+    function mktSaveCache() {
+        clearTimeout(_mktSaveTimer);
+        _mktSaveTimer = setTimeout(() => {
+            const now = Date.now(), out = {};
+            for (const [k, t] of Object.entries(smPriceAt)) if (now - t < MKT_KEEP && smPrice[k] && !smPrice[k].err) out[k] = [t, smPrice[k]];
+            try { localStorage.setItem(MKT_CACHE_KEY, JSON.stringify(out)); } catch (e) {}
+        }, 500);
+    }
     function smPriceOf(id) { return smPrice[smMktWorld + '|' + id]; }
     function smPriceHtml(id) {
         if (smTrade(id) !== 'market') return '<span class="sm-pr na" title="不能上市場板">—</span>';
@@ -8142,30 +8453,73 @@ window.showConfirm = showConfirm;
         if (!p) return `<span class="sm-pr ld" data-pid="${id}">…</span>`;
         if (p.err) return `<span class="sm-pr na" data-pid="${id}" title="價格讀取失敗">?</span>`;
         if (p.none) return `<span class="sm-pr na" data-pid="${id}" title="最近 7 天沒有成交">無成交</span>`;
-        return `<span class="sm-pr" data-pid="${id}" title="${smMktWorld === '陸行鳥' ? '繁中服' : smMktWorld}・最近 7 天成交 ${p.n} 筆，中位數單價 ${p.med.toLocaleString()} gil（最低 ${p.min.toLocaleString()}、最高 ${p.max.toLocaleString()}）">${p.med.toLocaleString()}<small>${p.n}筆</small></span>`;
+        const low = p.low ? `\n最便宜的伺服器：${p.low.w}（中位數 ${p.low.med.toLocaleString()} gil，${p.low.n} 筆；不算低於整體中位數一成的成交）` : '';
+        return `<span class="sm-pr" data-pid="${id}" title="${smMktWorld === '陸行鳥' ? '繁中服' : smMktWorld}・最近 7 天成交 ${p.n} 筆，中位數單價 ${p.med.toLocaleString()} gil（最低 ${p.min.toLocaleString()}、最高 ${p.max.toLocaleString()}）${low}">${p.med.toLocaleString()}<small>${p.low ? escapeHtml(SM_WORLD_ABBR[p.low.w] || p.low.w) : p.n + '筆'}</small></span>`;
     }
-    async function smLoadPrices(ids) {
-        const world = smMktWorld;
-        const need = ids.filter(id => smTrade(id) === 'market' && !smPrice[world + '|' + id] && !smPriceLoading.has(world + '|' + id));
+    // 價格更新後，海圖設定與配件製作都重畫價格
+    function mktAfterPrices(world) {
+        if (world === smMktWorld) {
+            if (smSort === 'price' && document.getElementById('panelSeamap')?.style.display !== 'none') renderSeaMap();
+            else document.querySelectorAll('#smLoot [data-pid]').forEach(el => {
+                const wasLd = el.classList.contains('ld');
+                const html = smPriceHtml(+el.dataset.pid);
+                if (el.outerHTML.replace(' mk-in', '') === html) return;   // 沒變就不重畫（避免打斷淡入）
+                const t = document.createElement('template'); t.innerHTML = html;
+                const n = t.content.firstElementChild;
+                if (wasLd && n && !n.classList.contains('ld')) n.classList.add('mk-in');
+                el.replaceWith(n);
+            });
+        }
+        if (typeof craftMktRefresh === 'function' && world === craftMktWorld) craftMktRefresh();
+    }
+    // 一次查 25 項、最多同時 4 個請求；每批回來就先畫上去
+    async function smLoadPrices(ids, world = smMktWorld) {
+        const now = Date.now();
+        const need = [...new Set(ids)].filter(id => {
+            const k = world + '|' + id;
+            if (smTrade(id) !== 'market' || smPriceLoading.has(k)) return false;
+            const p = smPrice[k];
+            return !p || p.err || !smPriceAt[k] || now - smPriceAt[k] >= MKT_FRESH;
+        });
         if (!need.length) return;
         need.forEach(id => smPriceLoading.add(world + '|' + id));
-        for (let i = 0; i < need.length; i += 100) {
-            const chunk = need.slice(i, i + 100);
+        const chunks = [];
+        for (let i = 0; i < need.length; i += 25) chunks.push(need.slice(i, i + 25));
+        const median = a => a[Math.floor((a.length - 1) / 2)];
+        const runChunk = async chunk => {
             try {
                 const r = await fetch(`https://universalis.app/api/v2/history/${encodeURIComponent(world)}/${chunk.join(',')}?entriesWithin=604800&entriesToReturn=999`);
                 if (!r.ok) throw new Error(r.status);
                 const d = await r.json();
                 const items = d.items || (d.itemID ? { [d.itemID]: d } : {});
+                const at = Date.now();
                 chunk.forEach(id => {
-                    const e = ((items[id] || {}).entries || []).map(x => x.pricePerUnit).filter(v => v > 0).sort((a, b) => a - b);
-                    smPrice[world + '|' + id] = e.length ? { med: e[Math.floor((e.length - 1) / 2)], n: e.length, min: e[0], max: e[e.length - 1] } : { none: true };
+                    const raw = ((items[id] || {}).entries || []).filter(x => x.pricePerUnit > 0);
+                    const e = raw.map(x => x.pricePerUnit).sort((a, b) => a - b);
+                    const p = e.length ? { med: median(e), n: e.length, min: e[0], max: e[e.length - 1] } : { none: true };
+                    // 繁中服：各伺服器 7 天成交中位數，取最便宜的伺服器
+                    if (e.length && world === '陸行鳥') {
+                        const byW = {};
+                        const floor = p.med / 10;   // 排除低於整體中位數一成的異常成交（例如 1 gil 的私下交易）
+                        raw.forEach(x => { if (x.worldName && x.pricePerUnit >= floor) (byW[x.worldName] = byW[x.worldName] || []).push(x.pricePerUnit); });
+                        let best = null;
+                        Object.entries(byW).forEach(([w, a]) => { a.sort((x, y) => x - y); const m = median(a); if (!best || m < best.med || (m === best.med && a.length > best.n)) best = { w, med: m, n: a.length }; });
+                        if (best) p.low = best;
+                    }
+                    smPrice[world + '|' + id] = p;
+                    smPriceAt[world + '|' + id] = at;
                 });
-            } catch (err) { chunk.forEach(id => { smPrice[world + '|' + id] = { err: true }; }); }
+                mktSaveCache();
+            } catch (err) {
+                // 讀取失敗：有舊價格就繼續用舊的
+                chunk.forEach(id => { const k = world + '|' + id; if (!smPrice[k] || smPrice[k].err) smPrice[k] = { err: true }; });
+            }
             chunk.forEach(id => smPriceLoading.delete(world + '|' + id));
-        }
-        if (world !== smMktWorld) return;
-        if (smSort === 'price') renderSeaMap();
-        else document.querySelectorAll('#smLoot [data-pid]').forEach(el => { el.outerHTML = smPriceHtml(+el.dataset.pid); });
+            mktAfterPrices(world);
+        };
+        let next = 0;
+        const worker = async () => { while (next < chunks.length) await runChunk(chunks[next++]); };
+        await Promise.all(Array.from({ length: Math.min(4, chunks.length) }, worker));
     }
     window.renderSeaMap = function renderSeaMap() {
         const panel = document.getElementById('panelSeamap'); if (!panel) return;
@@ -8330,8 +8684,17 @@ window.showConfirm = showConfirm;
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(() => {});
             else { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (er) {} ta.remove(); }
         });
-        smLoadPrices(list.map(x => x.id));
+        // 先載這張海圖的價格，再在背景預先載入其他海圖的掉落物，切換海圖時就不用等
+        smLoadPrices(list.map(x => x.id)).then(() => smPrefetchAll(smMktWorld));
     };
+    const _smPrefetched = new Set();
+    function smPrefetchAll(world) {
+        if (_smPrefetched.has(world)) return;
+        _smPrefetched.add(world);
+        const ids = new Set();
+        Object.values(SUB_LOOT).forEach(arr => arr.forEach(id => ids.add(id)));
+        smLoadPrices([...ids], world);
+    }
 
 
     // ══ 配件規劃 (Gear Planner) ══════════════════════════════════
@@ -8916,7 +9279,24 @@ const SECTOR_LOOT=SUB_DATA.SECTOR_LOOT;
         else if (tab === 'seamap') renderSeaMap();
         const toolBtn = document.getElementById('mobNavTools');
         if (toolBtn) toolBtn.classList.remove('active');
+        rpTabInk();
     }
+    // 主分頁的底線：跟著選中的分頁滑過去
+    function rpTabInk() {
+        const bar = document.querySelector('.rp-panel-tabs'); if (!bar) return;
+        let ink = bar.querySelector('.rp-tab-ink');
+        if (!ink) {
+            ink = document.createElement('span'); ink.className = 'rp-tab-ink'; ink.setAttribute('aria-hidden', 'true'); bar.appendChild(ink);
+            if (window.ResizeObserver) new ResizeObserver(() => rpTabInk()).observe(bar);
+        }
+        const act = bar.querySelector('.rp-panel-tab.active');
+        if (!act || !act.offsetWidth) { bar.classList.remove('has-ink'); return; }
+        ink.style.width = act.offsetWidth + 'px';
+        ink.style.transform = `translateX(${act.offsetLeft}px)`;
+        bar.classList.add('has-ink');
+        if (!bar.classList.contains('ink-ready')) requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('ink-ready')));
+    }
+    window.addEventListener('load', () => { rpTabInk(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(rpTabInk); });
 
     // ══ 配件製作：資料 ══════════════════════════════════════════
 
@@ -9352,7 +9732,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
 
         return `<tr class="craft-inv-row${isDone ? ' craft-inv-row-done' : ''}"
                     data-mat="${attrName}" data-needed="${needed}" data-transition="${isTransition ? 1 : 0}">
-            <td class="craft-inv-name" data-name="${attrName}" data-on-click="a182" title="${label}（點擊複製）">${label}</td>
+            <td class="craft-inv-name" data-name="${attrName}" data-on-click="a182" title="${label}（點擊複製）">${label}${craftNpcTagHtml(name, attrName, label)}</td>${craftPriceHtml(name, shortage)}
             <td class="craft-inv-check-cell">
                 <input type="checkbox" class="craft-inv-check" ${isDone ? 'checked' : ''}
                     title="標記全部完成"
@@ -9431,7 +9811,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         // 「目標」＝直接交給工房的數量；只是用來做其他素材的顯示 -；「缺少」以總需求計算
 
         function craftCatRow(cat) {
-            return `<tr class="craft-inv-cat-row" data-cat="${cat.replace(/"/g,'&quot;')}"><td colspan="5"><span class="craft-cat-arrow">－</span><span class="craft-cat-label">${cat}</span><span class="craft-cat-count"></span></td></tr>`;
+            return `<tr class="craft-inv-cat-row" data-cat="${escAttr(cat)}"><td colspan="8"><span class="craft-cat-arrow">－</span><span class="craft-cat-label">${cat}</span><span class="craft-cat-count"></span></td></tr>`;
         }
 
         const groupSort = (a, b) => {
@@ -9484,14 +9864,14 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         }).join('');
 
         const tableHead = `<thead><tr>
-            <th class="craft-inv-th-name"></th>
+            <th class="craft-inv-th-name"></th>${craftMktOn ? `<th class="craft-inv-th-pu">單價</th><th class="craft-inv-th-pt" title="缺少數量 × 單價">總價</th>${craftMktWorld === '陸行鳥' ? '<th class="craft-inv-th-pw" title="繁中服各伺服器 7 天成交中位數最便宜的">最低</th>' : ''}` : ''}
             <th class="craft-inv-th-check" title="全部完成">✓</th>
             <th class="craft-inv-th-owned">數量</th>
             <th class="craft-inv-th-target">目標</th>
             <th class="craft-inv-th-short">缺少</th>
         </tr></thead>`;
         const tableHead4 = `<thead><tr>
-            <th class="craft-inv-th-name"></th>
+            <th class="craft-inv-th-name"></th>${craftMktOn ? `<th class="craft-inv-th-pu">單價</th><th class="craft-inv-th-pt" title="缺少數量 × 單價">總價</th>${craftMktWorld === '陸行鳥' ? '<th class="craft-inv-th-pw" title="繁中服各伺服器 7 天成交中位數最便宜的">最低</th>' : ''}` : ''}
             <th class="craft-inv-th-check" title="全部完成">✓</th>
             <th class="craft-inv-th-owned">數量</th>
             <th class="craft-inv-th-short">缺少</th>
@@ -9499,6 +9879,11 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
 
         box.innerHTML = `
             <div class="craft-group-bar">
+                <div class="craft-mkt">
+                    <span class="craft-group-label">市場估算價格</span>
+                    <button type="button" class="lp-switch" role="switch" aria-checked="${craftMktOn}" aria-label="市場估算價格" data-on-click="a200"><span></span></button>
+                    ${craftMktOn ? `<select aria-label="市場伺服器" data-on-change="a201">${SM_MKT_WORLDS.map(w => `<option value="${w}"${w === craftMktWorld ? ' selected' : ''}>${w === '陸行鳥' ? '繁中服' : w}</option>`).join('')}</select><span class="craft-mkt-note">最近 7 天成交中位數</span>` : ''}
+                </div>
                 <span class="craft-group-label">素材分類</span>
                 <div class="fleet-layout-toggle craft-group-toggle" role="group" aria-label="素材分類方式">
                     <button type="button" data-group="cat" data-on-click="a132" aria-pressed="${craftGroupMode === 'cat'}">素材類別</button>
@@ -9512,27 +9897,27 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
                 <button class="craft-mob-tab" data-tab="2" data-on-click="a185">半成品</button>
                 <button class="craft-mob-tab" data-tab="3" data-on-click="a185">基礎素材</button>
             </div>
-            <div class="craft-mat-cols">
-                <div class="craft-mat-col mob-col-active">
-                    <div class="craft-mat-col-header">配件</div>
+            <div class="craft-mat-cols${craftMktOn ? ' craft-mkt-on' : ''}${craftMktOn && craftMktWorld === '陸行鳥' ? ' craft-mkt-dc' : ''}">
+                <div class="craft-mat-col mob-col-active" data-cost-col="col1">
+                    <div class="craft-mat-col-header">配件<span class="craft-mat-col-cost"></span></div>
                     <div class="craft-mat-col-body">
                         <table class="craft-inv-table">${tableHead}<tbody>${col1Rows}</tbody></table>
                     </div>
                 </div>
-                <div class="craft-mat-col" data-col-id="col2">
-                    <div class="craft-mat-col-header">成品素材<span class="craft-mat-col-count" data-col-count="col2"></span></div>
+                <div class="craft-mat-col" data-col-id="col2" data-cost-col="col2">
+                    <div class="craft-mat-col-header">成品素材<span class="craft-mat-col-count" data-col-count="col2"></span><span class="craft-mat-col-cost"></span></div>
                     <div class="craft-mat-col-body">
                         <table class="craft-inv-table">${tableHead}<tbody>${col2Rows}</tbody></table>
                     </div>
                 </div>
-                <div class="craft-mat-col" data-col-id="col3">
-                    <div class="craft-mat-col-header">半成品<span class="craft-mat-col-count" data-col-count="col3"></span></div>
+                <div class="craft-mat-col" data-col-id="col3" data-cost-col="col3">
+                    <div class="craft-mat-col-header">半成品<span class="craft-mat-col-count" data-col-count="col3"></span><span class="craft-mat-col-cost"></span></div>
                     <div class="craft-mat-col-body">
                         <table class="craft-inv-table">${tableHead}<tbody>${col3Rows}</tbody></table>
                     </div>
                 </div>
-                <div class="craft-mat-col" data-col-id="col4">
-                    <div class="craft-mat-col-header">基礎素材<span class="craft-mat-col-count" data-col-count="col4"></span></div>
+                <div class="craft-mat-col" data-col-id="col4" data-cost-col="col4">
+                    <div class="craft-mat-col-header">基礎素材<span class="craft-mat-col-count" data-col-count="col4"></span><span class="craft-mat-col-cost"></span></div>
                     <div class="craft-mat-col-body">
                         <table class="craft-inv-table">${tableHead4}<tbody>${col4Rows}</tbody></table>
                     </div>
@@ -9557,6 +9942,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
 
         // ── 計算並更新分類/欄位計數 ──
         craftUpdateColCounts(box);
+        craftMktLoad();
     }
 
     // ── 手機版製作 Tab 切換 ──
@@ -9602,6 +9988,262 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
                     catCountEl.classList.toggle('all-done', catTotal > 0 && catDone === catTotal);
                 }
             });
+        });
+        craftUpdateCostTotals(box);
+    }
+
+    // ── 配件製作：市場估算價格（Universalis 最近 7 天成交中位數；伺服器自己選，和海圖設定分開，只共用價格快取）──
+    const CRAFT_MKT_KEY = 'sub_craft_mkt', CRAFT_MKT_WORLD_KEY = 'sub_craft_mkt_world';
+    var craftMktWorld = (() => { try { const w = localStorage.getItem(CRAFT_MKT_WORLD_KEY); return SM_MKT_WORLDS.includes(w) ? w : '陸行鳥'; } catch (e) { return '陸行鳥'; } })();
+    let craftMktOn = (() => { try { return localStorage.getItem(CRAFT_MKT_KEY) === '1'; } catch (e) { return false; } })();
+    function craftItemId(name) { return (SUB_DATA.CRAFT_ITEM_ID || {})[name]; }
+    // ── 可以向 NPC 購買的素材：位置與地圖 ──
+    function craftNpcOf(name) { return (SUB_DATA.CRAFT_NPC || {})[name] || null; }
+    let _craftNpcName = null;
+    function closeCraftNpc() {
+        document.getElementById('craftNpcPop')?.remove();
+        document.querySelectorAll('.craft-npc-tag[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+        _craftNpcName = null;
+    }
+    function craftNpcMapHtml(sh) {
+        if (!sh.map) return `<div class="cnp-map cnp-nomap"><div>${IC('info')}<b>可雇用在房屋內的 NPC</b><span>在自己、部隊或公寓的房屋裡雇用「${escapeHtml(sh.npc)}」後就能購買，沒有固定位置。</span></div></div>`;
+        const pct = v => Math.max(0, Math.min(100, (v - 1) * sh.sf / 100 / 41 * 100)).toFixed(2) + '%';
+        const src = 'data/maps/npc/' + String(sh.map).replace('/', '_') + '.jpg';
+        // 室內地圖（例如公寓大廳）整張很空：放大到標記附近
+        const z = sh.sf >= 300 ? 2.5 : 1, px = pct(sh.x), py = pct(sh.y);
+        return `<div class="cnp-map"><div class="cnp-map-in" style="transform-origin:${px} ${py};transform:scale(${z})"><img src="${escAttr(src)}" alt="${escAttr(sh.zone)} 地圖" loading="lazy" decoding="async"><span class="cnp-pin" style="left:${px};top:${py};scale:${(1 / z).toFixed(3)}"></span></div></div>`;
+    }
+    function craftExOf(name) { return (SUB_DATA.CRAFT_EXCHANGE || {})[name] || null; }
+    function craftNpcTagHtml(name, attrName, label) {
+        const g = craftNpcOf(name), x = craftExOf(name);
+        if (!g && !x) return '';
+        const txt = g && x ? 'NPC・兌換' : g ? 'NPC' : '兌換';
+        const tip = g && x ? '可以向 NPC 購買或用道具兌換' : g ? '可以向 NPC 購買' : '可以用道具向 NPC 兌換';
+        return `<button type="button" class="craft-npc-tag${x && !g ? ' ex' : ''}" data-name="${attrName}" data-on-click="a207" title="${tip}：看位置與地圖" aria-label="${label} ${tip}，查看位置">${txt}</button>`;
+    }
+    let _cnpList = [];
+    function craftNpcSelect(i) {
+        const pop = document.getElementById('craftNpcPop');
+        if (!pop || !_cnpList[i]) return;
+        pop.querySelectorAll('.cnp-shop').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
+        pop.querySelector('.cnp-map-wrap').innerHTML = craftNpcMapHtml(_cnpList[i]);
+    }
+    // 依「怎麼買」分組：同一種價格／兌換比例只寫一次，下面列出全部地點
+    function craftNpcGroups(name) {
+        const g = craftNpcOf(name), x = craftExOf(name) || [], groups = [];
+        if (g && g.shops.length) groups.push({ kind: 'gil', price: g.price, rows: g.shops });
+        const by = new Map();
+        x.forEach(e => {
+            const cost = /軍票$/.test(e.cost) ? '軍票' : e.cost;   // 三個軍團的軍票合併成一組
+            const k = [cost, e.costN, e.get].join('|');
+            if (!by.has(k)) { const grp = { kind: 'ex', cost, costN: e.costN, get: e.get, rows: [] }; by.set(k, grp); groups.push(grp); }
+            by.get(k).rows.push(e);
+        });
+        // 地點依區域、地區排序，同區域的放在一起
+        const col = (() => { try { return new Intl.Collator('zh-Hant-TW'); } catch (e) { return { compare: (a, b) => (a > b) - (a < b) }; } })();
+        groups.forEach(grp => {
+            grp.rows = grp.rows.slice().sort((a, b) => (!a.map) - (!b.map) || col.compare(a.region || '', b.region || '') || col.compare(a.zone || '', b.zone || '') || col.compare(a.npc || '', b.npc || ''));
+            const reqs = [...new Set(grp.rows.map(r => r.req || ''))];
+            grp.req = reqs.length === 1 ? reqs[0] : '';
+            grp.rowReq = reqs.length > 1;
+        });
+        return groups;
+    }
+    function openCraftNpc(btn) {
+        const name = btn.dataset.name;
+        if (_craftNpcName === name) { closeCraftNpc(); return; }
+        closeCraftNpc();
+        const groups = craftNpcGroups(name);
+        if (!groups.length) return;
+        _craftNpcName = name; _cnpList = [];
+        const p = craftMktOn ? craftPriceOf(name) : null;
+        const fmtXY = v => Number(v).toFixed(1);
+        const where = sh => [sh.region, sh.zone].filter((v, k, a) => v && a.indexOf(v) === k).join(' › ') + (sh.sub && !String(sh.zone).includes(sh.sub) ? '・' + sh.sub : '');
+        let html = '';
+        groups.forEach(grp => {
+            const npcs = [...new Set(grp.rows.map(r => r.npc))], oneNpc = npcs.length === 1 ? npcs[0] : '';
+            const head = grp.kind === 'gil'
+                ? `<span class="cnp-k">金幣購買</span><span class="cnp-cost">${Number(grp.price || 0).toLocaleString()} gil</span>${p && p.med && grp.price && grp.price < p.med ? '<em class="cnp-cheap">比市場便宜</em>' : ''}`
+                : `<span class="cnp-k">兌換</span><span class="cnp-cost">${escapeHtml(grp.cost)} ×${Number(grp.costN).toLocaleString()} → ${Number(grp.get).toLocaleString()} 個</span>${grp.req ? `<small class="cnp-req">${escapeHtml(grp.req)}</small>` : grp.rowReq ? '<small class="cnp-req">需要軍階（見各地點）</small>' : ''}`;
+            html += `<div class="cnp-grp"><div class="cnp-ghead">${head}${oneNpc ? `<span class="cnp-gnpc">${escapeHtml(oneNpc)}</span>` : ''}</div>`;
+            grp.rows.forEach(sh => {
+                const i = _cnpList.push(sh) - 1;
+                html += `<button type="button" class="cnp-shop" data-i="${i}" data-on-click="a208" aria-pressed="${i === 0}">
+                    <span class="cnp-where">${escapeHtml(where(sh))}${grp.rowReq && sh.req ? `<small>${escapeHtml(sh.req.replace(/^軍階：/, ''))}</small>` : oneNpc ? '' : `<small>${escapeHtml(sh.npc)}</small>`}</span><b>${sh.map ? `${fmtXY(sh.x)}, ${fmtXY(sh.y)}` : '房屋內雇用'}</b></button>`;
+            });
+            html += '</div>';
+        });
+        const pop = document.createElement('div');
+        pop.id = 'craftNpcPop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', name + ' 的 NPC 購買與兌換位置');
+        pop.innerHTML = `<div class="cnp-head"><b>${escapeHtml(name)}</b><span class="cnp-n">${_cnpList.length} 個地點</span><button type="button" class="cnp-x" data-on-click="a209" aria-label="關閉">${IC('x')}</button></div>
+            <div class="cnp-body"><div class="cnp-list">${html}</div><div class="cnp-map-wrap">${craftNpcMapHtml(_cnpList[0])}</div></div>`;
+        document.body.appendChild(pop);
+        btn.setAttribute('aria-expanded', 'true');
+        if (innerWidth > 640) {
+            const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+            let left = Math.min(Math.max(8, r.left), innerWidth - w - 8);
+            let top = r.bottom + 6; if (top + h > innerHeight - 8) top = r.top - h - 6;
+            top = Math.max(8, Math.min(top, innerHeight - h - 8));
+            pop.style.left = left + 'px'; pop.style.top = top + 'px';
+        } else pop.classList.add('cnp-sheet');
+    }
+    document.addEventListener('pointerdown', e => {
+        if (_craftNpcName && !e.target.closest('#craftNpcPop, .craft-npc-tag')) closeCraftNpc();
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && _craftNpcName) closeCraftNpc(); });
+    function craftTradeOf(name) { return (SUB_DATA.CRAFT_TRADE || {})[name] || 'market'; }
+    function craftPriceOf(name) { const id = craftItemId(name); return id ? smPrice[craftMktWorld + '|' + id] : null; }
+    // 名稱下方的價格列：左＝單價、右＝缺少數量 × 單價（兩欄固定寬度、靠右對齊，上下對齊）
+    function craftShortOf(name, needed) { return Math.max(0, (needed || 0) - (craftOwnedMap[name] || 0)); }
+    function craftPriceHtml(name, short) {
+        if (!craftMktOn) return '';
+        const id = craftItemId(name);
+        const dc = craftMktWorld === '陸行鳥';
+        const ab = w => SM_WORLD_ABBR[w] || w;
+        const cells = (u, t, na, title = '', w = '') => { const a = title ? ` title="${title}"` : ''; return `<td class="craft-inv-pu${na ? ' na' : ''}"${a}>${u}</td><td class="craft-inv-pt${na ? ' na' : ''}"${a}>${t}</td>${dc ? `<td class="craft-inv-pw"${a}>${w}</td>` : ''}`; };
+        if (!id) return cells('—', '', true, '沒有物品資料');
+        if (craftTradeOf(name) !== 'market') return cells('不上市', '', true, '不能上市場板');
+        const p = smPrice[craftMktWorld + '|' + id];
+        if (!p) return cells('…', '', true).replace('class="craft-inv-pu na"', 'class="craft-inv-pu na mk-wait"');
+        if (p.err) return cells('?', '', true, '價格讀取失敗');
+        if (p.none) return cells('無成交', '', true, '最近 7 天沒有成交');
+        const w = craftMktWorld === '陸行鳥' ? '繁中服' : craftMktWorld;
+        const title = `${w}・最近 7 天成交 ${p.n} 筆，中位數單價 ${p.med.toLocaleString()} gil（最低 ${p.min.toLocaleString()}、最高 ${p.max.toLocaleString()}）${short ? `\n缺少 ${short} × ${p.med.toLocaleString()} ＝ ${(short * p.med).toLocaleString()} gil` : ''}${p.low ? `\n最便宜的伺服器：${p.low.w}（中位數 ${p.low.med.toLocaleString()} gil，${p.low.n} 筆；不算低於整體中位數一成的成交）` : ''}`;
+        return cells(p.med.toLocaleString(), short ? (short * p.med).toLocaleString() : '—', false, title, p.low ? escapeHtml(ab(p.low.w)) : '');
+    }
+    // 把一列的兩個價格欄換成最新內容
+    function craftSetRowPrice(r, short) {
+        const pu = r.querySelector('.craft-inv-pu'); if (!pu) return;
+        const html = craftPriceHtml(r.dataset.mat, short);
+        const pt = pu.nextElementSibling;
+        const pw = pt && pt.nextElementSibling && pt.nextElementSibling.classList.contains('craft-inv-pw') ? pt.nextElementSibling : null;
+        if ((pu.outerHTML + (pt ? pt.outerHTML : '') + (pw ? pw.outerHTML : '')).replace(/ mk-in/g, '') === html) return;   // 沒變就不重畫（避免打斷淡入）
+        const wasWait = pu.classList.contains('mk-wait');
+        if (pw) pw.remove();
+        if (pt && pt.classList.contains('craft-inv-pt')) pt.remove();
+        pu.outerHTML = html;
+        // 剛從「載入中」變成價格：淡入
+        if (wasWait) r.querySelectorAll('.craft-inv-pu, .craft-inv-pt, .craft-inv-pw').forEach(c => { if (!c.classList.contains('mk-wait')) c.classList.add('mk-in'); });
+    }
+    // 價格相關的欄位、標題、伺服器選單
+    const CRAFT_MKT_SEL = '#craftResult .craft-inv-pu, #craftResult .craft-inv-pt, #craftResult .craft-inv-pw, #craftResult .craft-inv-th-pu, #craftResult .craft-inv-th-pt, #craftResult .craft-inv-th-pw, #craftResult .craft-mat-col-cost, #craftResult .craft-mkt select, #craftResult .craft-mkt-note';
+    let _craftMktBusy = false;
+    // 開關、換伺服器：舊的價格先淡出，新的再淡入（每次都有，不只第一次）
+    // 欄位／列的位置變化：從舊位置滑到新位置（和高度、文字變化同時進行）
+    function craftFlipRows(pos0) {
+        let reduce = false; try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+        if (reduce) return;
+        const els = [...document.querySelectorAll('#craftResult .craft-mat-col, #craftResult .craft-inv-row')];
+        if (els.length !== pos0.length) return;
+        els.forEach((el, i) => {
+            if (!el.animate) return;
+            const b = el.getBoundingClientRect();
+            const dx = pos0[i][0] - b.left, dy = pos0[i][1] - b.top;
+            if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+            const ri = el.classList.contains('craft-inv-row') ? (el.parentElement ? [...el.parentElement.children].indexOf(el) : 0) : 0;
+            el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 400, delay: Math.min(ri, 12) * 25, easing: 'cubic-bezier(0.22,1,0.36,1)', fill: 'backwards' });
+        });
+    }
+    // 內容增減時高度平滑過渡，而不是瞬間跳動
+    function craftSmoothHeight(box, h0) {
+        if (!box || !h0) return;
+        let reduce = false; try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+        if (reduce) return;
+        if (box._hAnim) { box._hAnim.cancel(); box._hAnim = null; }
+        const h1 = box.getBoundingClientRect().height;
+        if (Math.abs(h1 - h0) < 2 || !box.animate) return;
+        const dur = Math.min(600, Math.max(300, Math.abs(h1 - h0) * 0.8));
+        box.style.overflow = 'hidden';
+        const a = box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: dur, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+        box._hAnim = a;
+        const done = () => { if (box._hAnim === a) { box._hAnim = null; box.style.overflow = ''; } };
+        a.onfinish = done; a.oncancel = done;
+    }
+    function craftMktSwap(apply) {
+        if (_craftMktBusy) return;
+        const olds = [...document.querySelectorAll(CRAFT_MKT_SEL)];
+        const show = () => {
+            const box = document.getElementById('craftResult');
+            const h0 = box ? box.getBoundingClientRect().height : 0;
+            const rows0 = [...document.querySelectorAll('#craftResult .craft-mat-col, #craftResult .craft-inv-row')].map(r => { const b = r.getBoundingClientRect(); return [b.left, b.top]; });
+            apply();
+            craftRenderResult();
+            craftSmoothHeight(box, h0);
+            craftFlipRows(rows0);
+            // 交錯出場：每一列依序延遲，價格由上往下逐列出現
+            document.querySelectorAll('#craftResult .craft-mat-col').forEach(col => {
+                col.querySelectorAll('.craft-inv-row').forEach((r, i) => {
+                    const d = Math.min(i, 12) * 35 + 'ms';
+                    r.querySelectorAll('.craft-inv-pu, .craft-inv-pt, .craft-inv-pw').forEach(c => { c.style.animationDelay = d; });
+                });
+            });
+            document.querySelectorAll(CRAFT_MKT_SEL).forEach(el => { if (!el.classList.contains('mk-wait')) el.classList.add('mk-in'); });
+            _craftMktBusy = false;
+        };
+        _craftMktBusy = true;
+        show();   // 文字與版面同時變化：不等舊價格淡出
+    }
+    function craftToggleMkt() {
+        if (_craftMktBusy) return;
+        // 開關本身先滑過去
+        const sw = document.querySelector('#craftResult [data-on-click="a200"]');
+        if (sw) sw.setAttribute('aria-checked', String(!craftMktOn));
+        craftMktSwap(() => {
+            craftMktOn = !craftMktOn;
+            try { localStorage.setItem(CRAFT_MKT_KEY, craftMktOn ? '1' : '0'); } catch (e) {}
+        });
+    }
+    function craftSetMktWorld(w) {
+        craftMktSwap(() => {
+            craftMktWorld = w;
+            try { localStorage.setItem(CRAFT_MKT_WORLD_KEY, w); } catch (e) {}
+        });
+    }
+    // 載入目前表格裡所有素材的價格
+    function craftMktLoad() {
+        if (!craftMktOn) return;
+        const ids = new Set();
+        document.querySelectorAll('#craftResult .craft-inv-row').forEach(r => {
+            const n = r.dataset.mat, id = craftItemId(n);
+            if (id && craftTradeOf(n) === 'market') ids.add(id);
+        });
+        if (ids.size) smLoadPrices([...ids], craftMktWorld);
+    }
+    // 價格載入後更新畫面
+    function craftMktRefresh() {
+        if (!craftMktOn) return;
+        document.querySelectorAll('#craftResult .craft-inv-row').forEach(r => {
+            craftSetRowPrice(r, craftShortOf(r.dataset.mat, parseInt(r.dataset.needed, 10)));
+        });
+        craftUpdateCostTotals();
+    }
+    // 各欄標題：缺少的部分照市價買大約要多少
+    function craftUpdateCostTotals(box) {
+        if (!box) box = document.getElementById('craftResult');
+        if (!box) return;
+        box.querySelectorAll('[data-cost-col]').forEach(col => {
+            const out = col.querySelector('.craft-mat-col-cost');
+            if (!out) return;
+            if (!craftMktOn) { out.textContent = ''; return; }
+            let sum = 0, miss = 0, wait = 0;
+            col.querySelectorAll('.craft-inv-row').forEach(r => {
+                const n = r.dataset.mat;
+                const short = craftShortOf(n, parseInt(r.dataset.needed, 10));
+                craftSetRowPrice(r, short);
+                if (!short) return;
+                if (!craftItemId(n) || craftTradeOf(n) !== 'market') { miss++; return; }
+                const p = craftPriceOf(n);
+                if (!p) { wait++; return; }
+                if (p.none || p.err) { miss++; return; }
+                sum += short * p.med;
+            });
+            out.title = '缺少的部分估價：缺少數量 × 最近 7 天成交中位數' + (miss ? `\n（${miss} 項沒有價格，未計入）` : '');
+            const html = wait ? '估價中…' : `${sum.toLocaleString()} gil`;
+            if (out.innerHTML === html) return;
+            const wasWait = out.classList.contains('mk-wait');
+            out.innerHTML = html;
+            out.classList.toggle('mk-wait', !!wait);
+            if (wasWait && !wait) { out.classList.remove('mk-in'); void out.offsetWidth; out.classList.add('mk-in'); }
         });
     }
 
@@ -10492,6 +11134,12 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         const best = ranked.sort((a, b) => a.need - b.need)[0];
         return { id, name, ok: false, reason: 'explore', needRank: 0, needExplore: best.need, msg: `探索性能不足：要 ${best.need}，目前 ${explore}（${secShort(best.sec)}）` };
     }
+    // 開圖需要的最低等級（來源地點裡等級最低的）
+    function autoChartNeedLv(chart) {
+        const ids = [...new Set([...(chart.blocked || []), ...[...(chart.next || new Map()).values()].flat()])];
+        const lvs = ids.map(id => (SECTOR_MAP.get(id) || [])[5]).filter(v => v > 0);
+        return lvs.length ? Math.min(...lvs) : 0;
+    }
     function autoNavWhyText(res, an) {
         const w = res && res.why;
         if (w === 'nomap') return '這個群組還沒設定海圖進度，請先到「海圖」勾選已開的地點';
@@ -10536,16 +11184,26 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             return Promise.resolve({ key: inp.key, res: { best: { mapId: 1, secIds: g.secIds, exp: g.calc.exp, timeMins: g.calc.timeMins, range: g.calc.range }, gold: g } });
         }
         const o = { mode: an.mode, depart, inc: [...rpHours.inc], exc: [...rpHours.exc] };
+        const allowed = ns.empty ? null : SUB_SECTORS.filter(s => ns.on(s[1], s[2])).map(s => s[1] + '|' + s[2]);
+        const shipArg = { spd: stats.speed, rng: stats.range, explore: stats.explore };
         let chart = null;
         if (an.mode === 'chart') {
             chart = autoChartPlan(inp.group, lv, an.mapId || 0, an.goal, { alsoOpen: !!an.alsoOpen });
             o.fill = !!an.alsoExp;
+            // 開圖的來源地點等級不夠：先走練級路線，等級到了再開圖
+            if (chart.why === 'rank') {
+                const need = autoChartNeedLv(chart);
+                return SubRouteWorker.runAuto([lv, shipArg, allowed, { mode: 'exp', depart, inc: o.inc, exc: o.exc }]).then(res => {
+                    res.chart = chart;
+                    if (res.best) res.levelFirst = { needLv: need, lv };
+                    else res.why = 'rank';
+                    return { key: inp.key, res };
+                });
+            }
             if (chart.why) return Promise.resolve({ key: inp.key, res: { best: null, why: chart.why, chart } });
             o.weights = chart.weights;
         }
         if (an.mode === 'loot') o.targets = (an.items || []).slice();
-        const allowed = ns.empty ? null : SUB_SECTORS.filter(s => ns.on(s[1], s[2])).map(s => s[1] + '|' + s[2]);
-        const shipArg = { spd: stats.speed, rng: stats.range, explore: stats.explore };
         // 開圖：回港時段只是偏好。守時段會撞不到要開的點時，改走撞得到的路線，並提醒回港時間
         if (an.mode === 'chart' && (o.inc.length || o.exc.length)) {
             return Promise.all([SubRouteWorker.runAuto([lv, shipArg, allowed, o]), SubRouteWorker.runAuto([lv, shipArg, allowed, { ...o, inc: [], exc: [] }])])
@@ -10622,7 +11280,10 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             if (sv && sv.need3 && sv.explore < sv.need3) out.push(pill(`上等沉船 探索差 ${sv.need3 - sv.explore}`, `每站都拿得到上等沉船需要探索 ${sv.need3}，目前 ${sv.explore}`, 'warn'));
             res.gold.rows.filter(r => !r.block && !r.ok && r.k !== '探索').forEach(r => out.push(pill(`${r.k}差 ${r.need - r.have}`, goldGapText(r) + '（建議值）', 'warn')));
         }
-        if (an.mode === 'chart' && res.chart) {
+        if (an.mode === 'chart' && res.levelFirst) {
+            const nl = res.levelFirst.needLv;
+            out.push(pill(`${IC('trending-up')} 先練等${nl ? `（開圖要 ${nl} 級）` : ''}`, `要開的地點需要 ${nl || '更高'} 級，目前 ${res.levelFirst.lv} 級。這趟先走經驗最多的練級路線，等級到了會自動改回開圖`, 'warn'));
+        } else if (an.mode === 'chart' && res.chart) {
             const vis = new Set(b.secIds);
             const hit = [...res.chart.next].filter(([, srcs]) => srcs.some(s => vis.has(s))).map(([id]) => res.chart.dest ? secShort(id) : (SECTOR_MAP.get(id) || [])[2]);
             if (res.hourOff != null) out.push(pill(`${warnIc} 回港時段外`, `守回港時段的話撞不到要開的點，這趟改走撞得到的路線，回港約 ${res.hourOff} 點`, 'warn'));
@@ -10673,7 +11334,8 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             if (miss.length) out.push('建議：' + miss.map(goldGapText).join('、'));
             if (res.gold.hourOff != null) out.push(`⚠️ 固定航線：回港 ${res.gold.hourOff} 點不在設定的回港時段`);
         }
-        if (an.mode === 'chart' && res.chart) {
+        if (an.mode === 'chart' && res.levelFirst) out.push(`開圖的來源地點需要 ${res.levelFirst.needLv || '更高'} 級（目前 ${res.levelFirst.lv} 級），這趟先走練級路線`);
+        else if (an.mode === 'chart' && res.chart) {
             const vis = new Set(res.best.secIds);
             const hit = [...res.chart.next].filter(([id, srcs]) => srcs.some(s => vis.has(s))).map(([id]) => secShort(id));
             if (hit.length) out.push(`有機會開出：${hit.join('、')}`);
@@ -10918,7 +11580,8 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
                 let extra = '';
                 if (an.mode === 'loot' && an.items.length) extra = `・目標 ${(b.covered || []).length}/${an.items.length}`;
                 if (an.mode === 'gold' && res.gold && res.gold.hourOff != null) extra = `・⚠️ 回港 ${res.gold.hourOff} 點不在設定時段（固定航線無法調整）`;
-                if (an.mode === 'chart' && res.chart) {
+                if (an.mode === 'chart' && res.levelFirst) extra = `・📈 開圖要 ${res.levelFirst.needLv || '更高'} 級，先走練級路線`;
+                else if (an.mode === 'chart' && res.chart) {
                     const vis = new Set(b.secIds);
                     const hit = [...res.chart.next].filter(([, srcs]) => srcs.some(s => vis.has(s))).map(([id]) => secShort(id));
                     extra = hit.length ? `・有機會開出 ${hit.join('、')}` : '・⚠️ 這趟撞不到要開的點';
@@ -11101,7 +11764,9 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             if (p.level > oldLv) ls.push(`等級 ${oldLv} → ${p.level}${p.known ? '' : '（推算）'}`);
             ls.push(`回港 ${subFmtEta(now + Math.round(calc.timeMins * 60) * 1000)}`);
             if (now < t.endTime) ls.push('⚠️ 計時還沒結束，確定船已經回港並領取結果了嗎？');
-            showConfirm(ls.join('\n'), '再出發', 'primary').then(() => { subCommitRedepart(t, plan, Date.now()); subRebuildCards([t]); }).catch(() => {});
+            const notes = now < t.endTime ? [{ t: '計時還沒結束，確定船已經回港並領取結果了嗎？', warn: true }] : [];
+            const html = subRedepListHtml([{ t, plan }], [], '照設定的剩餘時間', now, { title: "1 艘船再出發", notes });
+            showConfirm(ls.join('\n'), '再出發', 'primary', { html }).then(() => { subCommitRedepart(t, plan, Date.now()); subRebuildCards([t]); }).catch(() => {});
             return;
         }
         const diff = r.timeMins ? Math.round(calc.timeMins) - Math.round(r.timeMins) : 0;
@@ -11115,7 +11780,17 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         ];
         if (now < t.endTime) lines.push('⚠️ 計時還沒結束，確定船已經回港並領取結果了嗎？');
         if (!p.known && p.level > oldLv) lines.push('等級是依經驗推算；若和遊戲不同，可在「船艇設定」修正等級與本級經驗。');
-        showConfirm(lines.join('\n'), '再出發', 'primary').then(() => {
+        // 和群組再出發同一種版面
+        const an = autoNavOf(t);
+        const how = plan.auto && !plan.auto.fallback ? `依自動導航（${AUTO_NAV_MODES[plan.auto.mode].label}）`
+            : plan.auto && plan.auto.fallback ? '照上次航線' : '照上次航線';
+        const notes = [];
+        if (plan.auto && plan.auto.fallback) notes.push({ t: `自動導航${plan.auto.res ? '：' + autoNavWhyText(plan.auto.res, an) : '還在規劃'}，改用上次航線`, warn: true });
+        else autoNavConfirmLines(t, plan).slice(1).forEach(l => notes.push({ t: l.replace(/^[⚠️\s]+/, ''), warn: /^⚠️/.test(l) }));
+        notes.push({ t: `耗時 ${subFmtMins(calc.timeMins)}${diffTxt}` });
+        if (now < t.endTime) notes.push({ t: '計時還沒結束，確定船已經回港並領取結果了嗎？', warn: true });
+        const html = subRedepListHtml([{ t, plan }], [], how, now, { title: "1 艘船再出發", notes });
+        showConfirm(lines.join('\n'), '再出發', 'primary', { html }).then(() => {
             subCommitRedepart(t, plan, Date.now());
             subRebuildCards([t]);
         }).catch(() => {});
@@ -11141,11 +11816,11 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         btn.title = activeGroup === GROUP_ALL ? '所有已回港、可以再出發的船一起出發' : `「${activeGroup}」裡已回港、可以再出發的船一起出發`;
     }
     // 群組再出發的確認內容：每艘船一列，名稱與回港時間最醒目
-    function subRedepListHtml(ok, bad, how, now) {
+    function subRedepListHtml(ok, bad, how, now, opts = {}) {
         const etaOf = ({ plan }) => subFmtEta(now + Math.round(plan.calc.timeMins * 60) * 1000);
         const etas = ok.map(etaOf), same = etas.length > 1 && etas.every(e => e === etas[0]);
         const who = activeGroup === GROUP_ALL ? '' : `「${escapeHtml(activeGroup)}」`;
-        let h = `<div class="rd-head"><div class="rd-title">${who}${ok.length} 艘船再出發</div>`
+        let h = `<div class="rd-head"><div class="rd-title">${opts.title != null ? escapeHtml(opts.title) : `${who}${ok.length} 艘船再出發`}</div>`
             + `<div class="rd-sub">${escapeHtml(how)}${same ? `<span class="rd-dot">・</span>全部約 <b>${etas[0]}</b> 回港` : ''}</div></div>`;
         h += '<ul class="rd-list">' + ok.map((x, i) => {
             const { t, plan } = x, { r, oldLv, p, calc } = plan;
@@ -11155,6 +11830,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             return `<li class="rd-row"><div class="rd-l"><div class="rd-name">${escapeHtml(t.name)}${auto}</div><div class="rd-meta">${where}${lv ? `<span class="rd-dot">・</span>${lv}` : ''}</div></div>`
                 + (same ? '' : `<div class="rd-eta"><small>回港</small>${etas[i]}</div>`) + '</li>';
         }).join('') + '</ul>';
+        if (opts.notes && opts.notes.length) h += '<ul class="rd-notes">' + opts.notes.map(n => `<li${n.warn ? ' class="warn"' : ''}>${n.warn ? IC('triangle-alert') + ' ' : ''}${escapeHtml(n.t)}</li>`).join('') + '</ul>';
         if (bad.length) h += `<div class="rd-skip"><div class="rd-skip-t">${IC('triangle-alert')} 跳過 ${bad.length} 艘</div><ul>`
             + bad.map(({ t, plan }) => `<li><b>${escapeHtml(t.name)}</b>：${escapeHtml(plan.err)}</li>`).join('') + '</ul></div>';
         if (ok.some(({ plan }) => !plan.p.known && plan.p.level > plan.oldLv)) h += '<div class="rd-note">* 等級是依經驗推算，和遊戲不同時可在「船艇設定」修正。</div>';
