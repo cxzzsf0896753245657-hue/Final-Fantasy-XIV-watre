@@ -1513,6 +1513,24 @@ window.UI_ACTIONS = {
         .sm-tr.trade { color: #e0b15a; background: rgba(224,168,74,.14); }
         .sm-tr.no { color: #ef8a8a; background: rgba(239,83,80,.14); }
         body.light-mode .sm-tr.market { color: #2e7d32; } body.light-mode .sm-tr.trade { color: #a06a00; } body.light-mode .sm-tr.no { color: #c62828; }
+        .sm-ship-panel { flex-basis: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--text-color) 4%, transparent); border: 1px solid var(--edit-border); }
+        .sm-ship-panel.sm-sp-enter { animation: popIn var(--duration-fast) var(--ease-smooth-out); }
+        .sm-ship-panel .sm-sp-row { align-items: flex-end; margin: 0; }
+        .sm-ship-panel .rp-parts-grid { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+        .sm-ship-panel .rp-parts-grid .rp-field, .sm-ship-panel .part-sel-wrap { width: 100%; min-width: 0; }
+        .sm-ship-panel .part-sel-trigger { min-width: 0 !important; width: 100%; box-sizing: border-box; }
+        @media (max-width: 640px) { .sm-ship-panel .rp-parts-grid { grid-template-columns: 1fr 1fr; } }
+        .sm-ship-panel .num-spinner input { width: 64px; }
+        .sm-ship-panel .sm-pre-wrap { width: 280px; max-width: 100%; }
+        .sm-ship-panel .sm-pre-wrap .part-sel-trigger { width: 100%; box-sizing: border-box; }
+        .sm-ship-panel .sm-pre-wrap .part-sel-dropdown { max-height: 320px; }
+        .sm-pre-grp { padding: 8px 14px 3px; font-size: 11.5px; font-weight: 700; opacity: .6; cursor: default; }
+        .sm-pre-wrap .part-sel-opt { padding-left: 22px; }
+        .sm-pre-wrap .part-sel-opt.kb-active { background: rgba(var(--accent-rgb), .18); }
+        .sm-ship-panel .part-sel-trigger span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        /* 性能標籤和等級框同高、底部對齊 */
+        .sm-ship-panel .rp-stat-badges-inline { padding-bottom: 0; align-self: flex-end; }
+        .sm-ship-panel .gp-stat-badge { height: 35px; box-sizing: border-box; }
         .sm-mkt { flex-basis: 100%; display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 6px 8px; margin-top: 6px; font-size: 12px; color: #999; }
         .sm-mkt select { background: var(--card-color); color: var(--text-color); border: 1px solid rgba(255,255,255,0.15); border-radius: 7px; padding: 3px 6px; font: inherit; font-size: 12px; }
         body.light-mode .sm-mkt select { border-color: rgba(0,0,0,0.15); }
@@ -2991,8 +3009,6 @@ window.UI_ACTIONS = {
         @keyframes mktWait { 0%, 100% { opacity: .3; } 50% { opacity: .9; } }
         .mk-in { animation: mktIn var(--duration-very-slow) var(--ease-smooth-out) both; }
         /* 配件製作：市場價格開關時，表格平滑變形 */
-        @keyframes mktOut { to { opacity: 0; } }
-        .mk-out { animation: mktOut var(--duration-medium) var(--ease-smooth-out) both; pointer-events: none; }
         .craft-inv-pt.mk-in, .craft-inv-pw.mk-in { animation-delay: var(--duration-stagger); }
         .sm-pr.ld, .mk-wait { animation: mktWait 1.1s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .mk-in, .sm-pr.ld, .mk-wait { animation: none; } }
@@ -3005,13 +3021,7 @@ window.UI_ACTIONS = {
         .craft-inv-pu.na, .craft-inv-pt.na, body.light-mode .craft-inv-pu.na, body.light-mode .craft-inv-pt.na { color: #888; font-weight: 500; font-size: 11.5px; }
         .craft-inv-pw { white-space: nowrap; font-size: 11.5px; color: #999; padding-left: 5px !important; padding-right: 0 !important; }
         body.light-mode .craft-inv-pw { color: #666; }
-        .craft-inv-pw b { font-weight: 600; color: #d9b65e; margin-right: 2px; }
-        body.light-mode .craft-inv-pw b { color: #8a5a00; }
-        .craft-inv-pu .pu-w { margin-left: 3px; font-size: 10.5px; font-weight: 500; color: #999; }
-        body.light-mode .craft-inv-pu .pu-w { color: #666; }
-        @container (max-width: 380px) { .craft-inv-pu .pu-w { display: none; } }
         .craft-mkt-on .craft-mat-col:first-child .craft-inv-name { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.25; }   /* 欄位太窄：伺服器名稱只放在提示裡 */
-        @container (max-width: 420px) { .craft-inv-pw .pw-w { display: none; } .craft-inv-pw { padding-left: 2px !important; } }
         .craft-inv-th-pw { text-align: left !important; font-size: 11px !important; padding-left: 6px !important; }
         /* 繁中服多一欄「最低」：名稱太長時換行（價格仍在同一列），欄距縮小 */
         .craft-mat-cols.craft-mkt-dc .craft-inv-name { white-space: normal; line-height: 1.25; word-break: keep-all; }
@@ -3634,12 +3644,6 @@ window.UI_ACTIONS = {
 
             /* 固定贊助/回報按鈕：手機版改放進頂部標題列（見 #mobileHeader 的 .mob-link-btn），避免遮住標題列圖示 */
             #sponsorBtn, #reportBtn { display: none !important; }
-            #manualBtn {
-                padding: 5px 10px;
-                font-size: 11px;
-                border-radius: 14px;
-                top: 8px;
-            }
             #mobileHeader h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
             #mobileHeader .mob-header-right { flex-shrink: 0; gap: 6px; }
             #mobileHeader .mob-link-btn { text-decoration: none; }
@@ -7147,13 +7151,14 @@ window.showConfirm = showConfirm;
     const STAT_LABELS_ARR = ['探索性能','收集性能','巡航速度','航行距離','恩惠'];
     const _partSelValues = {};  // wrapId → value
 
+    const partWrapId = (key, panel) => panel === 'rp' ? `rp-part-${key}-wrap` : panel === 'sm' ? `sm-part-${key}-wrap` : `gp-${key}-wrap`;
     function getPartVal(key, panel) {
-        const wrapId = panel === 'rp' ? `rp-part-${key}-wrap` : `gp-${key}-wrap`;
+        const wrapId = partWrapId(key, panel);
         return _partSelValues[wrapId] || '';
     }
 
     function setPartVal(key, panel, val) {
-        const wrapId = panel === 'rp' ? `rp-part-${key}-wrap` : `gp-${key}-wrap`;
+        const wrapId = partWrapId(key, panel);
         _partSelValues[wrapId] = val || '';
         const wrap = document.getElementById(wrapId);
         if (!wrap) return;
@@ -7178,10 +7183,10 @@ window.showConfirm = showConfirm;
         dropdown.className = 'part-sel-dropdown';
 
         function renderBadgesWithDiff(hoveredGrade) {
-            const badgeEl = document.getElementById(panel === 'rp' ? 'rpStatBadges' : 'gpStatBadges');
+            const badgeEl = document.getElementById(panel === 'rp' ? 'rpStatBadges' : panel === 'sm' ? 'smStatBadges' : 'gpStatBadges');
             if (!badgeEl) return;
             const statLabels = { explore:'探索性能', gather:'收集性能', speed:'巡航速度', range:'航行距離', favor:'恩惠' };
-            const levelEl = document.getElementById(panel === 'rp' ? 'rpLevel' : 'gpLevel');
+            const levelEl = document.getElementById(panel === 'rp' ? 'rpLevel' : panel === 'sm' ? 'smLevel' : 'gpLevel');
             const level = levelEl ? levelEl.value.trim() : '';
             const fullParts = {};
             PART_KEYS.forEach(k => { fullParts[k] = getPartVal(k, panel); });
@@ -7230,9 +7235,11 @@ window.showConfirm = showConfirm;
             document.querySelectorAll('.part-sel-wrap.open').forEach(w => w.classList.remove('open'));
             if (!wasOpen) wrap.classList.add('open');
         });
-        document.addEventListener('mousedown', (e) => {
+        const onDocDown = (e) => {
+            if (!wrap.isConnected) { document.removeEventListener('mousedown', onDocDown, true); return; }
             if (!wrap.contains(e.target)) wrap.classList.remove('open');
-        }, true);
+        };
+        document.addEventListener('mousedown', onDocDown, true);
 
         // ── 鍵盤操作與螢幕閱讀器：Tab 進入、↑↓ 選擇、Enter 確定、Esc 關閉 ──
         trigger.setAttribute('role', 'combobox');
@@ -7287,8 +7294,7 @@ window.showConfirm = showConfirm;
 
     function initPartDropdowns(panel, onChangeFn) {
         PART_KEYS.forEach(key => {
-            const wrapId = panel === 'rp' ? `rp-part-${key}-wrap` : `gp-${key}-wrap`;
-            buildPartCustomDropdown(wrapId, key, panel, onChangeFn);
+            buildPartCustomDropdown(partWrapId(key, panel), key, panel, onChangeFn);
         });
     }
 
@@ -8445,6 +8451,7 @@ window.showConfirm = showConfirm;
     const smPriceLoading = new Set();
     // 價格存在本機 1 小時：重新整理、切換分頁都不用再等；超過 1 小時先顯示舊價格，同時在背景更新
     const MKT_CACHE_KEY = 'sub_mkt_cache2', MKT_FRESH = 3600e3, MKT_KEEP = 24 * 3600e3;
+    try { localStorage.removeItem('sub_mkt_cache'); } catch (e) {}   // 舊版快取
     const smPriceAt = {};   // 同上的 key → 取得時間
     try {
         const c = JSON.parse(localStorage.getItem(MKT_CACHE_KEY) || '{}'), now = Date.now();
@@ -8673,9 +8680,11 @@ window.showConfirm = showConfirm;
         const catsEl = document.getElementById('smCats');
         catsEl.innerHTML = cats.map(c => `<button type="button" class="map-group-tab${c === smCat ? ' active' : ''}" data-c="${c}">${c === 'all' ? '全部' : SM_CAT_LABEL[c]}<small class="sm-cnt">${cnt[c][0]}/${cnt[c][1]}</small></button>`).join('')
             + `<label class="sm-only"><input type="checkbox" id="smOnlyAvail"${smOnlyAvail ? ' checked' : ''}> 只看撈得到的</label>`
-            + `<div class="sm-mkt"><span>市場估算價格（7 天）</span><select id="smMktWorld" aria-label="市場伺服器">${SM_MKT_WORLDS.map(w => `<option value="${w}"${w === smMktWorld ? ' selected' : ''}>${w === '陸行鳥' ? '繁中服' : w}</option>`).join('')}</select><span class="sm-ship"><span>指定船</span><select id="smShipSel" aria-label="指定船：用這艘船判斷撈不撈得到"><option value="">不指定（只看海點有沒有開）</option>${(() => { const gs = {}; shipList.forEach(t => { const g = t.group || DEFAULT_GROUP; (gs[g] = gs[g] || []).push(t); }); return Object.entries(gs).map(([g, ts]) => `<optgroup label="${escapeHtml(g)}">${ts.map(t => `<option value="${t.id}"${t.id === smShipId ? ' selected' : ''}>${escapeHtml(String(t.name || ''))}${t.level ? ` Lv${escapeHtml(String(t.level))}` : ''}</option>`).join('')}</optgroup>`).join(''); })()}</select></span><button type="button" class="sm-sortbtn${smSort === 'price' ? ' on' : ''}" id="smSortBtn" title="依價格高到低排序">依價格排序</button></div>`;
+            + `<div class="sm-mkt"><span>市場估算價格（7 天）</span><select id="smMktWorld" aria-label="市場伺服器">${SM_MKT_WORLDS.map(w => `<option value="${w}"${w === smMktWorld ? ' selected' : ''}>${w === '陸行鳥' ? '繁中服' : w}</option>`).join('')}</select><span class="sm-ship"><span>指定船</span><select id="smShipSel" aria-label="指定船：用這艘船判斷撈不撈得到"><option value="">不指定（只看海點有沒有開）</option>${(() => { const gs = {}; shipList.forEach(t => { const g = t.group || DEFAULT_GROUP; (gs[g] = gs[g] || []).push(t); }); return Object.entries(gs).map(([g, ts]) => `<optgroup label="${escapeHtml(g)}">${ts.map(t => `<option value="${t.id}"${t.id === smShipId ? ' selected' : ''}>${escapeHtml(String(t.name || ''))}${t.level ? ` Lv${escapeHtml(String(t.level))}` : ''}</option>`).join('')}</optgroup>`).join(''); })()}</select></span><button type="button" class="sm-sortbtn${smSort === 'price' ? ' on' : ''}" id="smSortBtn" title="依價格高到低排序">依價格排序</button></div>`
+            + (ship ? smShipPanelHtml(ship, shipStats) : (_smPanelShip = null, ''));
         catsEl.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { smCat = b.dataset.c; renderSeaMap(); });
         document.getElementById('smOnlyAvail').onchange = e => { smOnlyAvail = e.target.checked; renderSeaMap(); };
+        if (ship) smShipPanelBind(ship);
         document.getElementById('smShipSel').onchange = e => { smShipId = e.target.value; try { localStorage.setItem('sub_sm_ship', smShipId); } catch (er) {} renderSeaMap(); };
         document.getElementById('smMktWorld').onchange = e => { smMktWorld = e.target.value; try { localStorage.setItem(SM_MKT_KEY, smMktWorld); } catch (er) {} renderSeaMap(); };
         document.getElementById('smSortBtn').onclick = () => { smSort = smSort === 'price' ? 'name' : 'price'; renderSeaMap(); };
@@ -9984,6 +9993,102 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
 
     var _craftCollapsed = (() => { try { return new Set(JSON.parse(localStorage.getItem('sub_craft_collapsed') || '[]')); } catch (e) { return new Set(); } })();
     var _craftMobIdx = 0;
+    // ── 海圖設定：指定船的等級、配件、性能（可以直接修改） ──
+    let _smPanelShip = null;
+    function smShipPanelHtml(t, st) {
+        const lv = parseInt(t.level, 10) || '';
+        const enter = _smPanelShip !== t.id; _smPanelShip = t.id;
+        return `<div class="sm-ship-panel${enter ? ' sm-sp-enter' : ''}">
+            <div class="rp-row sm-sp-row">
+                <div class="rp-field"><label for="smLevel">等級</label><div class="num-spinner"><input type="text" inputmode="numeric" id="smLevel" value="${lv}" placeholder="1-145"><div class="num-spinner-btns"><button type="button" data-lv="1" title="增加" aria-label="增加">▲</button><button type="button" data-lv="-1" title="減少" aria-label="減少">▼</button></div></div></div>
+                <div id="smStatBadges" class="rp-stat-badges-inline">${smStatBadgesHtml(st)}</div>
+            </div>
+            <div class="rp-parts-grid">${PART_KEYS.map(k => `<div class="rp-field"><label>${PART_LABELS[k]}</label><div class="part-sel-wrap" id="sm-part-${k}-wrap" data-partkey="${k}" data-panel="sm"></div></div>`).join('')}</div>
+            <div class="rp-field sm-sp-preset"><label id="smPresetLbl">常用配件</label>${smPresetDropdown(t.parts)}</div>
+        </div>`;
+    }
+    // 常用配件：沿用配件規劃的清單（含我的配置）；目前配件剛好符合某個配置就顯示它
+    function smPresetDropdown(parts) {
+        const src = document.getElementById('gpPresetSelect');
+        const code = gpPartsCode(Object.assign(createEmptyParts(), parts || {}));
+        let cur = '', body = '';
+        if (src) [...src.children].forEach(el => {
+            const one = o => { if (!o.value) return ''; const hit = gpPartsCode(gpPresetParts(o.value) || {}) === code; if (hit && !cur) cur = o.textContent; return `<div class="part-sel-opt${hit ? ' selected' : ''}" role="option" data-val="${escAttr(o.value)}"${o.title ? ` title="${escAttr(o.title)}"` : ''}>${escapeHtml(o.textContent)}</div>`; };
+            if (el.tagName === 'OPTGROUP') body += `<div class="sm-pre-grp" role="presentation">${escapeHtml(el.label)}</div>` + [...el.children].map(one).join('');
+            else body += one(el);
+        });
+        return `<div class="part-sel-wrap sm-pre-wrap" id="smPresetWrap"><div class="part-sel-trigger" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="smPresetLbl"><span>${cur ? escapeHtml(cur) : '— 選擇預設配置 —'}</span></div><div class="part-sel-dropdown" role="listbox">${body}</div></div>`;
+    }
+    function smStatBadgesHtml(st) {
+        return STAT_KEYS.map((k, i) => `<span class="gp-stat-badge"><span class="gp-stat-badge-label">${STAT_LABELS_ARR[i]}</span><span class="gp-stat-badge-val">${st[k]}</span></span>`).join('');
+    }
+    function smShipApply(t, level, parts) {
+        const oldLv = subLevelNum(t), newLv = parseInt(level, 10) || 0;
+        if (level != null && newLv && newLv !== oldLv) {
+            t.level = String(newLv);
+            if (t.expTrack && t.expTrack.level !== newLv) t.expTrack = { level: newLv, exp: 0, known: false };
+            if (t.lastRoute && !t.lastRoute.credited) {
+                if (Date.now() >= t.endTime) t.lastRoute.credited = true; else t.lastRoute.departLevel = newLv;
+            }
+        }
+        if (parts) t.parts = parts;
+        delete t.stats; delete t.statsUpdatedAt;
+        saveActiveTimers();
+        subRebuildCards([t]);
+        renderSeaMap();
+    }
+    function smShipPanelBind(t) {
+        const box = document.querySelector('.sm-ship-panel'); if (!box) return;
+        const inp = document.getElementById('smLevel');
+        const maxLv = Math.max(...Object.keys(LEVEL_STAT_TABLE).map(Number));
+        const commitLv = v => { v = Math.max(1, Math.min(maxLv, parseInt(v, 10) || 0)); if (v) smShipApply(t, v, null); else inp.value = parseInt(t.level, 10) || ''; };
+        box.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => commitLv((parseInt(inp.value, 10) || 0) + (+b.dataset.lv)));
+        inp.onchange = () => commitLv(inp.value);
+        inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+        // 配件：滑過選項時性能即時顯示增減；選定後存到船上
+        initPartDropdowns('sm', () => {
+            const parts = createEmptyParts();
+            PART_KEYS.forEach(k => { parts[k] = getPartVal(k, 'sm'); });
+            const cur = Object.assign(createEmptyParts(), t.parts || {});
+            if (PART_KEYS.some(k => (cur[k] || '') !== parts[k])) smShipApply(t, null, parts);
+            else { const el = document.getElementById('smStatBadges'); if (el) el.innerHTML = smStatBadgesHtml(computeStats(t.level, cur)); }
+        });
+        PART_KEYS.forEach(k => setPartVal(k, 'sm', (t.parts || {})[k] || ''));
+        const pw = document.getElementById('smPresetWrap');
+        if (pw) {
+            const trig = pw.querySelector('.part-sel-trigger'), opts = [...pw.querySelectorAll('.part-sel-opt')];
+            const cur = Object.assign(createEmptyParts(), t.parts || {});
+            const badges = parts => {
+                const el = document.getElementById('smStatBadges'); if (!el) return;
+                const a = computeStats(t.level, cur), b = parts ? computeStats(t.level, parts) : a;
+                el.innerHTML = STAT_KEYS.map((k, i) => { const d = b[k] - a[k]; return `<span class="gp-stat-badge"><span class="gp-stat-badge-label">${STAT_LABELS_ARR[i]}</span><span class="gp-stat-badge-val">${a[k]}</span>${d ? `<span style="color:${d > 0 ? '#5dba8a' : '#f78c6c'};font-size:11px;font-weight:700;margin-left:2px;">(${d > 0 ? '+' : ''}${d})</span>` : ''}</span>`; }).join('');
+            };
+            const partsOf = v => { const pr = gpPresetParts(v); if (!pr) return null; const o = createEmptyParts(); PART_KEYS.forEach(k => { o[k] = pr[k] || ''; }); return o; };
+            let kb = -1;
+            const setOpen = on => {
+                document.querySelectorAll('.part-sel-wrap.open').forEach(w => { if (w !== pw) w.classList.remove('open'); });
+                pw.classList.toggle('open', on); trig.setAttribute('aria-expanded', String(on));
+                if (!on) { opts.forEach(o => o.classList.remove('kb-active')); badges(null); }
+                else { kb = Math.max(0, opts.findIndex(o => o.classList.contains('selected'))); }
+            };
+            const pick = o => { const parts = partsOf(o.dataset.val); setOpen(false); if (!parts) return; smShipApply(t, null, parts); showToast(`已套用 ${gpPartsCode(parts)}`); };
+            const mark = () => { opts.forEach((o, i) => o.classList.toggle('kb-active', i === kb)); const o = opts[kb]; if (o) { o.scrollIntoView({ block: 'nearest' }); badges(partsOf(o.dataset.val)); } };
+            trig.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); setOpen(!pw.classList.contains('open')); });
+            opts.forEach((o, i) => {
+                o.addEventListener('mouseenter', () => { kb = i; badges(partsOf(o.dataset.val)); });
+                o.addEventListener('mousedown', e => { e.preventDefault(); pick(o); });
+            });
+            pw.querySelector('.part-sel-dropdown').addEventListener('mouseleave', () => badges(null));
+            trig.addEventListener('keydown', e => {
+                const open = pw.classList.contains('open');
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!open) { setOpen(true); mark(); return; } kb = Math.min(opts.length - 1, Math.max(0, kb + (e.key === 'ArrowDown' ? 1 : -1))); mark(); }
+                else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!open) { setOpen(true); mark(); } else if (opts[kb]) pick(opts[kb]); }
+                else if ((e.key === 'Escape' || e.key === 'Tab') && open) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } setOpen(false); }
+            });
+            const onDoc = e => { if (!pw.isConnected) { document.removeEventListener('mousedown', onDoc, true); return; } if (!pw.contains(e.target) && pw.classList.contains('open')) setOpen(false); };
+            document.addEventListener('mousedown', onDoc, true);
+        }
+    }
     // ── 手機版製作 Tab 切換 ──
     window.craftMobTab = function(btn, idx) {
         _craftMobIdx = idx;
