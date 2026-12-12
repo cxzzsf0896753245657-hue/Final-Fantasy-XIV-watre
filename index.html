@@ -184,6 +184,41 @@
     });
 })();
     </script>
+    <script>
+/* 潛水艇／飛空艇切換：網址 ?kind=air 或上次選的種類。
+ * 飛空艇模式讀 data/air/ 的數據，船隊、群組、配件製作等本機資料加上前綴「air:」，和潛水艇分開；
+ * 雲端同步存在 users/{id}/air、rooms/{代碼}/air 底下。其他設定（主題、音量、通知、暱稱、同步 ID）兩邊共用。 */
+(function () {
+    let k = null;
+    try { k = new URLSearchParams(location.search).get('kind'); } catch (e) {}
+    if (k !== 'air' && k !== 'sub') k = null;
+    // 內嵌模式：切換船種時，另一種船的頁面放在同一個分頁的內嵌框裡（不重新整理），由外層頁面負責響鈴與推播
+    let embed = false;
+    try { embed = window.parent !== window && new URLSearchParams(location.search).get('embed') === '1' && !!window.parent.document && typeof window.parent.switchShipKind === 'function'; } catch (e) { embed = false; }
+    window.KIND_EMBED = embed;
+    try { if (k) { if (!embed) localStorage.setItem('sub_ship_kind', k); } else k = localStorage.getItem('sub_ship_kind'); } catch (e) {}
+    if (k !== 'air') k = 'sub';
+    window.SHIP_KIND = k;
+    window.DATA_DIR = k === 'air' ? 'data/air/' : 'data/';
+    const PER = ['ffxiv_submarine_timers', 'sub_groups', 'sub_active_group', 'sub_map_nodes', 'sub_craft_selected_parts', 'sub_craft_owned_map',
+        'sub_craft_owned_v2', 'sub_craft_prev_owned', 'sub_craft_group', 'sub_craft_collapsed', 'sub_gp_presets', 'sub_group_inv', 'sub_inv_level',
+        'sub_ship_log', 'sub_sync_state', 'sub_sync_import', 'sub_sm_ship', 'sub_rp_hours'];
+    // 介面設定（左側工具列與分頁順序、分隔線、自訂連結、排序、版面）兩種船共用，切換時維持原樣
+    window.KIND_STORAGE_KEYS = PER;
+    const S = Storage.prototype, real = window.localStorage;
+    const g = S.getItem, s = S.setItem, r = S.removeItem;
+    // 另一種船的船隊（只讀，用來在背景提醒回港）
+    window.otherKindShips = function () {
+        try { const v = JSON.parse(g.call(real, k === 'air' ? 'ffxiv_submarine_timers' : 'air:ffxiv_submarine_timers') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+    };
+    if (k !== 'air') return;
+    const set = new Set(PER);
+    const m = (self, key) => (self === real && set.has(key)) ? 'air:' + key : key;
+    S.getItem = function (key) { return g.call(this, m(this, key)); };
+    S.setItem = function (key, v) { return s.call(this, m(this, key), v); };
+    S.removeItem = function (key) { return r.call(this, m(this, key)); };
+})();
+    </script>
     <style>
         #testEnvBadge { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 999px; background: #c2410c; color: #fff; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
         #testEnvBadge span { opacity: .85; }
@@ -276,8 +311,8 @@ window.UI_ACTIONS = {
     a42: function (event) { switchFleetView('mine') },
     a43: function (event) { openAddShipModal() },
     a44: function (event) { applySortAndRender() },
-    a45: function (event) { numSpinnerStep('rpLevel',1,1,145,rpRefreshStatPreview) },
-    a46: function (event) { numSpinnerStep('rpLevel',-1,1,145,rpRefreshStatPreview) },
+    a45: function (event) { numSpinnerStep('rpLevel',1,1,SUB_MAX_RANK,rpRefreshStatPreview) },
+    a46: function (event) { numSpinnerStep('rpLevel',-1,1,SUB_MAX_RANK,rpRefreshStatPreview) },
     a47: function (event) { rpToggleTimeMode() },
     a48: function (event) { rpAdjustHours(-0.5) },
     a49: function (event) { rpAdjustHours(0.5) },
@@ -296,10 +331,10 @@ window.UI_ACTIONS = {
     a62: function (event) { rpApplySort() },
     a63: function (event) { gpApplyShipSelection() },
     a64: function (event) { gpRecalc() },
-    a65: function (event) { numSpinnerStep('gpLevel',1,1,145,gpRecalc) },
-    a66: function (event) { numSpinnerStep('gpLevel',-1,1,145,gpRecalc) },
-    a198: function (event) { numSpinnerStep('cfg-level',1,1,145) },
-    a199: function (event) { numSpinnerStep('cfg-level',-1,1,145) },
+    a65: function (event) { numSpinnerStep('gpLevel',1,1,SUB_MAX_RANK,gpRecalc) },
+    a66: function (event) { numSpinnerStep('gpLevel',-1,1,SUB_MAX_RANK,gpRecalc) },
+    a198: function (event) { numSpinnerStep('cfg-level',1,1,SUB_MAX_RANK) },
+    a199: function (event) { numSpinnerStep('cfg-level',-1,1,SUB_MAX_RANK) },
     a200: function (event) { craftToggleMkt() },
     a201: function (event) { craftSetMktWorld(this.value) },
     a210: function (event) { craftSetBasis(this.value) },
@@ -539,7 +574,7 @@ window.UI_ACTIONS = {
     <script>
         window.SUB_DATA_VERSION = window.SUB_DATA_VERSION || '0';
         ['sectors', 'loot', 'items', 'presets', 'craft'].forEach(f =>
-            document.write('<script src="data/' + f + '.js?v=' + encodeURIComponent(window.SUB_DATA_VERSION) + '"><\/script>'));
+            document.write('<script src="' + window.DATA_DIR + f + '.js?v=' + encodeURIComponent(window.SUB_DATA_VERSION) + '"><\/script>'));
     </script>
     <script>
         /* 數據檔沒有載入成功時（例如 data 資料夾沒有一起放上去、或檔案路徑錯誤），顯示提示而不是一片空白 */
@@ -553,6 +588,185 @@ window.UI_ACTIONS = {
             });
         }
     </script>
+    <script>
+        /* 船種設定：潛水艇用下面的預設值；飛空艇的數據檔（data/air/sectors.js）帶有自己的 KIND 會蓋過去 */
+        window.KIND = Object.assign({
+            id: 'sub', label: '潛水艇', mapName: '深海',
+            partLabels: { hull: '船體', stern: '船尾', bow: '船首', bridge: '艦橋' },
+            grades: { S: '1', U: '2', W: '3', C: '4', SY: '5', SM: '1改', UM: '2改', WM: '3改', CM: '4改', SYM: '5改' },
+            modFrom: 6, maxShips: 4, survReq: {}, mapDir: 'data/maps/'
+        }, (window.SUB_DATA && window.SUB_DATA.KIND) || {});
+        window.KIND.otherLabel = window.KIND.id === 'air' ? '潛水艇' : '飛空艇';
+        window.KIND.partNames = ['hull', 'stern', 'bow', 'bridge'].map(k => window.KIND.partLabels[k]);
+        document.documentElement.dataset.kind = window.KIND.id;
+        // 頁面上寫死的部位名稱（船尾／艦橋）依船種換掉
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.KIND.id === 'sub') return;
+            document.querySelectorAll('[data-partkey]').forEach(w => {
+                const lb = w.parentElement && w.parentElement.querySelector('label'); if (lb) lb.textContent = window.KIND.partLabels[w.dataset.partkey] || lb.textContent;
+            });
+            ['hull', 'stern', 'bow', 'bridge'].forEach(k => { const lb = document.querySelector(`label[for="cfg-part-${k}"]`); if (lb) lb.textContent = window.KIND.partLabels[k]; });
+        });
+        // 潛水艇／飛空艇切換按鈕（桌機標題、手機標題、工具面板標題）與頁面上的船種文字
+        (function () {
+            const K = window.KIND, L = K.label;
+            document.title = document.title.replace('潛水艇', L);
+            // 切換不重新整理：另一種船的頁面在背景先載好（內嵌框），切換時只是顯示或藏起來
+            const KF = { el: null, ready: false, want: false, cover: null, baseTitle: null };
+            function kfApply() {
+                const on = KF.want && KF.ready, f = KF.el;
+                if (KF.baseTitle == null) KF.baseTitle = document.title;
+                document.documentElement.classList.toggle('kind-frame-on', on);
+                if (f) { f.classList.toggle('on', on); f.setAttribute('aria-hidden', String(!on)); f.tabIndex = on ? 0 : -1; }
+                if (KF.cover) KF.cover.hidden = !(KF.want && !KF.ready);
+                let t = KF.baseTitle; if (on) { try { t = f.contentDocument.title || t; } catch (e) {} }
+                document.title = t;
+                if (on) { try { f.contentWindow.focus(); } catch (e) {} }
+            }
+            function kfReady() { if (KF.ready) return; KF.ready = true; window.__kindFrameReady = true; kfApply(); }
+            function kfEnsure() {
+                if (KF.el || window.KIND_EMBED || !document.body) return KF.el;
+                const u = new URL(location.href); u.hash = '';
+                u.searchParams.set('kind', K.id === 'air' ? 'sub' : 'air'); u.searchParams.set('embed', '1');
+                const f = document.createElement('iframe');
+                f.id = 'kindFrame'; f.title = K.otherLabel + '計時器'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+                f.addEventListener('load', kfReady);
+                f.src = u.toString();
+                document.body.appendChild(f);
+                const c = document.createElement('div'); c.id = 'kindCover'; c.hidden = true;
+                c.innerHTML = '<span class="kc-spin" aria-hidden="true"></span><span>正在切換到' + K.otherLabel + '…</span>';
+                document.body.appendChild(c);
+                KF.el = f; KF.cover = c; window.__kindFrame = f;
+                return f;
+            }
+            window.addEventListener('message', e => {
+                if (e.origin === location.origin && e.data === 'kind-frame-ready' && KF.el && e.source === KF.el.contentWindow) kfReady();
+            });
+            window.switchShipKind = function (k) {
+                if (k !== 'air') k = 'sub';
+                if (window.KIND_EMBED) { try { window.parent.switchShipKind(k); } catch (e) {} return; }
+                try { localStorage.setItem('sub_ship_kind', k); } catch (e) {}
+                const was = KF.want;
+                KF.want = k !== window.SHIP_KIND;
+                if (KF.want) kfEnsure();
+                if (FX.busy) return;                       // 過場中：換畫面那一刻會套用最後一次的選擇
+                if (was === KF.want) { kfApply(); return; }
+                fxRun();
+            };
+            // 轉場：只在內容區（分頁列以下）先淡成背景色、換頁、再淡回來。左側功能列和右上按鈕不動，新舊內容也不會疊在一起
+            const FX = { el: null, busy: false, out: 120, in: 160 };
+            function fxArea() {                            // 目前顯示中那一頁的內容區位置
+                let d = document;
+                if (document.documentElement.classList.contains('kind-frame-on') && KF.el) { try { d = KF.el.contentDocument || d; } catch (e) {} }
+                const vw = window.innerWidth, vh = window.innerHeight, ok = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null; };
+                const tabs = ok(d.querySelector('.rp-panel-tabs')), panel = ok(d.querySelector('.right-panel')), mh = ok(d.getElementById('mobileHeader'));
+                const top = tabs ? tabs.bottom : (mh ? mh.bottom : 0), left = panel ? panel.left : 0;
+                return { top: Math.max(0, Math.round(top)), left: Math.max(0, Math.round(left)), w: vw, h: vh };
+            }
+            function fxRun() {
+                const root = document.documentElement;
+                if (!FX.el) { FX.el = document.createElement('div'); FX.el.id = 'kindFx'; FX.el.setAttribute('aria-hidden', 'true'); document.body.appendChild(FX.el); }
+                const d = FX.el; FX.busy = true;
+                const finish = () => { FX.busy = false; if (KF.want !== root.classList.contains('kind-frame-on')) fxRun(); };   // 轉場中又按了切換：補做最後一次
+                const a = fxArea();
+                Object.assign(d.style, { top: a.top + 'px', left: a.left + 'px', width: Math.max(0, a.w - a.left) + 'px', height: Math.max(0, a.h - a.top) + 'px' });
+                const anim = (from, to, ms, done) => {
+                    let ended = false, an = null; const end = () => { if (ended) return; ended = true; done(); };
+                    try { an = d.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: from ? 'ease-in' : 'ease-out', fill: 'forwards' }); an.onfinish = end; } catch (e) { d.style.opacity = String(to); end(); return; }
+                    setTimeout(end, ms + 400);             // 保險：動畫事件沒來也會收尾
+                    return an;
+                };
+                d.className = 'on';
+                const a1 = anim(0, 1, FX.out, () => {      // 舊內容淡出
+                    const swap = () => {
+                        if (KF.want && !KF.ready) { kfApply(); setTimeout(swap, 60); return; }   // 另一頁還沒載好：先顯示「正在切換」
+                        kfApply();
+                        requestAnimationFrame(() => {      // 新頁畫好之後再淡入
+                            if (a1) a1.cancel();
+                            anim(1, 0, FX.in, () => { d.className = ''; d.getAnimations().forEach(x => x.cancel()); setTimeout(finish, 0); });
+                        });
+                    };
+                    swap();
+                });
+            }
+            if (window.KIND_EMBED) {
+                document.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { window.parent.postMessage('kind-frame-ready', location.origin); } catch (e) {} }, 0));
+            } else {
+                // 頁面載完、閒下來之後先在背景載入另一種船，第一次切換也不用等
+                window.addEventListener('load', () => {
+                    const go = () => kfEnsure();
+                    setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : go()), 2500);
+                });
+                document.addEventListener('pointerover', e => { if (e.target.closest && e.target.closest('.kind-switch')) kfEnsure(); }, { passive: true });
+                document.addEventListener('touchstart', e => { if (e.target.closest && e.target.closest('.kind-switch')) kfEnsure(); }, { passive: true });
+            }
+            function makeSwitch() {
+                const w = document.createElement('span');
+                w.className = 'kind-switch'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', '船種');
+                [['sub', '潛水艇'], ['air', '飛空艇']].forEach(([k, t]) => {
+                    const b = document.createElement('button');
+                    b.type = 'button'; b.textContent = t; b.dataset.kind = k;
+                    b.setAttribute('aria-pressed', String(k === K.id));
+                    if (k === K.id) b.classList.add('on');
+                    b.addEventListener('click', e => { e.stopPropagation(); window.switchShipKind(k); });
+                    w.appendChild(b);
+                });
+                return w;
+            }
+            document.addEventListener('DOMContentLoaded', () => {
+                const rename = el => { if (!el) return; el.childNodes.forEach(n => { if (n.nodeType === 3 && n.nodeValue.includes('潛水艇')) n.nodeValue = n.nodeValue.replace(/潛水艇/g, L); }); };
+                ['#mobileHeader h2', '.header-wrapper h1', '.desk-brand', '#tabFleet', '#fleetEmptyTitle', '.mh-lead'].forEach(q => rename(document.querySelector(q)));
+                document.querySelectorAll('.fleet-empty p, .mh-step-d').forEach(rename);
+                const db = document.querySelector('.desk-brand');
+                if (db) { db.removeAttribute('aria-hidden'); db.querySelector('span') ? db.insertBefore(makeSwitch(), db.querySelector('span')) : db.appendChild(makeSwitch()); }
+                const mh = document.querySelector('#mobileHeader h2'); if (mh) mh.after(makeSwitch());
+                const h1 = document.querySelector('.header-wrapper h1'); if (h1) h1.after(makeSwitch());
+                if (K.id === 'air') {
+                    document.querySelectorAll('#rpLevel, #gpLevel').forEach(i => { i.placeholder = '1-50'; });
+                    // 常用配件規劃：換成飛空艇的預設（潛水艇的選項寫在頁面上）
+                    const ps = document.getElementById('gpPresetSelect'), P = (window.SUB_DATA && SUB_DATA.GP_PRESETS) || {}, H = (window.SUB_DATA && SUB_DATA.GP_PRESET_HINTS) || {};
+                    if (ps) {
+                        ps.querySelectorAll('optgroup').forEach(g => g.remove());
+                        const g = document.createElement('optgroup'); g.label = '常用';
+                        Object.keys(P).forEach(key => {
+                            const o = document.createElement('option'); o.value = key;
+                            o.textContent = ['hull', 'stern', 'bow', 'bridge'].map(k => P[key][k] || '-').join('');
+                            if (H[key]) o.title = H[key];
+                            g.appendChild(o);
+                        });
+                        ps.appendChild(g);
+                    }
+                    const note = document.querySelector('.cfg-rt-note'); if (note) { note.textContent = '依配件自動計算（飛空艇等級不加性能）'; note.title = '飛空艇的性能全部來自配件'; }
+                }
+            });
+        })();
+    </script>
+    <style>
+        .kind-switch { display: inline-flex; gap: 2px; padding: 2px; margin: 0 8px; border-radius: 999px; background: var(--card-bg, rgba(127,127,127,.15)); border: 1px solid var(--border-color, rgba(127,127,127,.3)); vertical-align: middle; }
+        .kind-switch button { border: 0; background: transparent; color: var(--text-muted, inherit); font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; cursor: pointer; line-height: 1.4; }
+        .kind-switch button.on { background: var(--accent-color, #4a90e2); color: #fff; }
+        .kind-switch button:focus-visible { outline: 2px solid var(--accent-color, #4a90e2); outline-offset: 1px; }
+        .header-wrapper > .kind-switch { margin: 0 0 10px; }
+        .desk-brand > .kind-switch { margin: -6px 0 -6px 10px; }   /* 不撐高標題列，下方版面位置和原本一樣 */
+        /* 飛空艇：沒有對應的練級表與七張海圖示意圖 */
+        html[data-kind="air"] [aria-controls="content1"], html[data-kind="air"] #content1,
+        html[data-kind="air"] #content2 > .u2, html[data-kind="air"] #content2 > .map-divider { display: none !important; }
+        html[data-kind="air"] [data-mode="gold"] { display: none !important; }
+        #mobileHeader > .kind-switch { margin: 0 6px; flex-shrink: 0; }
+        /* 另一種船的頁面（內嵌框）：切換時直接蓋在上面，不重新整理 */
+        #kindFrame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; margin: 0; padding: 0; z-index: 2147483000; background: var(--bg-color, #121212); visibility: hidden; pointer-events: none; }
+        #kindFrame.on { visibility: visible; pointer-events: auto; }
+        html.kind-frame-on, html.kind-frame-on body { overflow: hidden !important; }
+        html.kind-frame-on { scrollbar-gutter: auto !important; }   /* 外層不留捲軸空位，內嵌頁自己的捲軸才會顯示在最右邊 */
+        html.kind-frame-on body > :not(#kindFrame):not(#kindCover):not(#kindFx) { visibility: hidden !important; }
+        #kindCover { position: fixed; inset: 0; z-index: 2147483001; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--bg-color, #121212); color: var(--text-muted, #aaa); font-size: 14px; }
+        #kindCover[hidden] { display: none; }
+        /* 切換船種的轉場：只在內容區淡成背景色再淡回來 */
+        #kindFx { position: fixed; z-index: 2147483002; background: var(--bg-color, #121212); opacity: 0; visibility: hidden; pointer-events: none; }
+        #kindFx.on { visibility: visible; pointer-events: auto; }
+        #kindCover .kc-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(127,127,127,.35); border-top-color: var(--accent-color, #9b7ec8); animation: kcSpin .8s linear infinite; }
+        @keyframes kcSpin { to { transform: rotate(360deg); } }
+    </style>
     <style>
         /* ── 動態 token（參考 transitions.dev）── */
         :root {
@@ -2140,6 +2354,17 @@ window.UI_ACTIONS = {
             .fleet-toolbar-row2 { display: contents; }
             .fleet-toolbar-row2 > .fleet-toolbar-right { order: -1; margin-left: 0; }
             .fleet-toolbar-row2 > .ginv-bar { margin: 2px 0 4px; flex: none; }
+        }
+        /* 桌機：工具列改用單欄 grid。原本是直向 flex，Chrome 會用最窄寬度去估第二排的高度，
+           以為庫存列和按鈕會折成兩行，結果整排多出一行空白，切換群組時高度跟著跳。
+           庫存列也固定一行，太長的說明文字用「…」截掉（滑鼠移上去看完整內容）。 */
+        @media (min-width: 641px) {
+            .fleet-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); }
+            .fleet-toolbar-row2 > .ginv-bar .ginv-row { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+            .fleet-toolbar-row2 > .ginv-bar .ginv-item { min-width: 0; flex-shrink: 1; overflow: hidden; white-space: nowrap; }
+            .fleet-toolbar-row2 > .ginv-bar .ginv-item > b, .fleet-toolbar-row2 > .ginv-bar .ginv-acts,
+            .fleet-toolbar-row2 > .ginv-bar .ginv-g, .fleet-toolbar-row2 > .ginv-bar .ginv-none { flex-shrink: 0; }
+            .fleet-toolbar-row2 > .ginv-bar .ginv-item small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         }
         .fleet-toolbar-right {
             display: flex; align-items: center; gap: 8px; flex-shrink: 0;
@@ -4262,6 +4487,10 @@ window.UI_ACTIONS = {
             .rail-add-sep .rail-add-line { width: 18px; height: 1px; background: currentColor; }
             #deskRail:hover .rail-add-sep { opacity: .8; }
             .rail-add-sep:hover { opacity: 1 !important; border-color: var(--edit-border); color: var(--accent-color); }
+            /* 版本與作者：固定在左側工具列最下方 */
+            .rail-credit { flex-shrink: 0; width: 68px; margin-top: 6px; padding: 6px 0 2px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 10px; line-height: 1.4; color: var(--text-faint); text-align: center; overflow-wrap: anywhere; user-select: text; }
+            .rail-credit span { display: block; }
+            body.light-mode .rail-credit { border-top-color: rgba(0,0,0,0.08); }
             .rail-dot { position: absolute; top: 6px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: #5dba8a; box-shadow: 0 0 0 2px var(--card-color); }
 
             /* 面板：只顯示目前選擇的那一項 */
@@ -4378,20 +4607,33 @@ window.UI_ACTIONS = {
         window._getMyNickname = getMyNickname;
         window._setMyNickname = setMyNickname;
 
+        // 飛空艇模式：船隊與設定存在 users/{id}/air、rooms/{代碼}/air 底下（房間名稱、成員、權限兩種共用）
+        const KIND_PATH = window.SHIP_KIND === 'air' ? '/air' : '';
+        const kindRoom = v => {
+            if (!KIND_PATH || !v) return v;
+            const a = v.air || {};
+            return { ...v, ships: a.ships || {}, meta: a.meta || null, timers: undefined, groups: undefined, air: undefined };
+        };
+        const kindPatch = p => {
+            if (!KIND_PATH) return p;
+            const o = {};
+            Object.keys(p).forEach(k => { o[/^(ships|meta)\//.test(k) || k === 'timers' || k === 'groups' ? 'air/' + k : k] = p[k]; });
+            return o;
+        };
         window.CloudSync = {
             myUUID,
             async getUser() {
-                const snap = await get(ref(db, `users/${myUUID}`));
+                const snap = await get(ref(db, `users/${myUUID}${KIND_PATH}`));
                 return snap.exists() ? snap.val() : null;
             },
             // 只寫入有變動的欄位（多路徑更新），不再整包覆蓋
             async writeUser(patch) {
                 if (!_syncEnabled) return;
-                await update(ref(db, `users/${myUUID}`), patch);
+                await update(ref(db, `users/${myUUID}${KIND_PATH}`), patch);
             },
             listenUser(cb) {
-                if (_userListener) off(ref(db, `users/${myUUID}`), 'value', _userListener);
-                _userListener = onValue(ref(db, `users/${myUUID}`), snap => cb(snap.exists() ? snap.val() : null));
+                if (_userListener) off(ref(db, `users/${myUUID}${KIND_PATH}`), 'value', _userListener);
+                _userListener = onValue(ref(db, `users/${myUUID}${KIND_PATH}`), snap => cb(snap.exists() ? snap.val() : null));
             },
             async createRoom(name) {
                 const roomId = generateRoomCode();
@@ -4426,7 +4668,7 @@ window.UI_ACTIONS = {
             listenRoom(roomId, cb) {
                 if (_roomListeners[roomId]) off(ref(db, `rooms/${roomId}`), 'value', _roomListeners[roomId]);
                 _roomListeners[roomId] = onValue(ref(db, `rooms/${roomId}`), snap => {
-                    cb(snap.exists() ? snap.val() : null);
+                    cb(snap.exists() ? kindRoom(snap.val()) : null);
                 });
             },
             stopListenRoom(roomId) {
@@ -4436,7 +4678,7 @@ window.UI_ACTIONS = {
                 }
             },
             async writeRoom(roomId, patch) {
-                await update(ref(db, `rooms/${roomId}`), { ...patch, updatedAt: Date.now() });
+                await update(ref(db, `rooms/${roomId}`), { ...kindPatch(patch), updatedAt: Date.now() });
             },
             leaveRoom(roomId) {
                 this.stopListenRoom(roomId);
@@ -4657,6 +4899,7 @@ window.icHtml = function (t) {
     <button type="button" class="rail-btn" data-view="content_log" data-title="船艇日誌" data-desc="自動記錄出發、升級、換配件、新增與刪除"><span class="rail-ico" aria-hidden="true"><svg class="ic ic-list" aria-hidden="true"><use href="#i-list"/></svg></span><span class="rail-lbl">日誌</span></button>
     <button type="button" class="rail-btn" data-view="content4" data-title="開發日記" data-desc="版本更新紀錄"><span class="rail-ico" aria-hidden="true"><svg class="ic ic-notebook-pen" aria-hidden="true"><use href="#i-notebook-pen"/></svg></span><span class="rail-lbl">開發</span></button>
     <button type="button" class="rail-add-sep" id="railAddSep" title="加入分隔線（加入後可以拖曳到想要的位置）" aria-label="加入分隔線"><span aria-hidden="true">＋</span><span class="rail-add-line" aria-hidden="true"></span></button>
+    <div class="rail-credit" title="版本・作者"><span>2.6.0</span><span>阿緋@鳳凰</span></div>
 </nav>
 <div id="deskDrawerBackdrop" hidden></div>
 
@@ -4668,7 +4911,7 @@ window.icHtml = function (t) {
             <button type="button" class="drawer-close" id="drawerClose" aria-label="關閉面板" title="關閉（Esc）"><svg class="ic ic-x" aria-hidden="true"><use href="#i-x"/></svg></button>
         </div>
         <div class="header-wrapper">
-            <h1><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器2.5.0 <span>阿緋@鳳凰</span></h1>
+            <h1><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器2.6.0 <span>阿緋@鳳凰</span></h1>
             <!-- 手機工具頁：推播、音效收成一項 -->
             <div class="lp-notif-bar">
                 <button type="button" class="lp-notif-toggle" id="lpNotifToggle" aria-expanded="false" aria-controls="lpControls"><svg class="ic ic-bell" aria-hidden="true"><use href="#i-bell"/></svg><b>通知</b><span id="lpNotifSum"></span><svg class="ic lp-notif-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -4892,7 +5135,15 @@ window.icHtml = function (t) {
             <button type="button" class="collapsible-btn" data-on-click="a36" aria-expanded="false" aria-controls="content4"><span>+</span> 開發日記</button>
             <div id="content4" class="content">
                 <div class="u38" style="color: var(--text-color);">
-                   <div class="u39" style="color: var(--accent-color);"><svg class="ic ic-calendar-days" aria-hidden="true"><use href="#i-calendar-days"/></svg> 2026/12/05　v2.5.0<button type="button" class="dl-replay" data-on-click="a217">重看更新內容與導覽</button></div>
+                   <div class="u39" style="color: var(--accent-color);"><svg class="ic ic-calendar-days" aria-hidden="true"><use href="#i-calendar-days"/></svg> 2026/12/12　v2.6.0<button type="button" class="dl-replay" data-on-click="a217">重看更新內容</button></div>
+                    <ul class="u40">
+                        <li>新增「飛空艇」模式：標題旁的「潛水艇／飛空艇」可以直接切換，不用重新整理</li>
+                        <li>飛空艇有艦隊、海圖設定、路線規劃、配件規劃、配件製作和庫存管理；航行時間、經驗和可撈到的物品依遊戲數據計算</li>
+                        <li>兩種船的船隊分開記錄，左側功能列和介面設定共用</li>
+                        <li>桌機版：版本和作者移到左側功能列最下方</li>
+                        <li>修正：艦隊切換群組時，群組面板高度會跳動</li>
+                    </ul>
+                   <div class="u39" style="color: var(--accent-color);"><svg class="ic ic-calendar-days" aria-hidden="true"><use href="#i-calendar-days"/></svg> 2026/12/05　v2.5.0</div>
                     <ul class="u40">
                         <li>新增「船艇日誌」：自動記錄出發、升級、換配件、新增與刪除，以及補貨、修理、扣青磷水；可依船、類型篩選，最多 500 筆</li>
                         <li>新增「庫存管理」：每個群組記青磷水和魔導機械修理材料，出發時自動扣青磷水；「今天需要」只算今天回港、可以再派出的船</li>
@@ -5179,10 +5430,10 @@ window.icHtml = function (t) {
 
     <!-- ══ RIGHT PANEL ══ -->
     <div class="right-panel">
-        <div class="desk-brand" aria-hidden="true"><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器 <span>2.5.0・阿緋@鳳凰</span></div>
+        <div class="desk-brand" aria-hidden="true"><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器</div>
         <!-- 分頁切換列 -->
         <div class="rp-panel-tabs" id="rpPanelTabs" role="tablist" aria-label="主要功能">
-            <button type="button" class="rp-panel-tab active" id="tabFleet" role="tab" aria-controls="panelFleet" aria-selected="true" data-on-click="a37"><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> 潛水艇艦隊 <span class="u43" id="fleetCount" style="background: rgba(var(--accent-rgb),0.2); color: var(--accent-color); border: 1px solid #555; border-radius: 6px; display: inline-block; min-width: 36px;">0 艘</span></button>
+            <button type="button" class="rp-panel-tab active" id="tabFleet" role="tab" aria-controls="panelFleet" aria-selected="true" data-on-click="a37"><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> 潛水艇艦隊 <span class="u43" id="fleetCount" style="background: rgba(var(--accent-rgb),0.2); color: var(--accent-color); border: 1px solid #555; border-radius: 6px; display: inline-block; min-width: 46px; text-align: center;">0 艘</span></button>
             <button type="button" class="rp-panel-tab" id="tabSeamap" role="tab" aria-controls="panelSeamap" aria-selected="false" data-on-click="a162"><svg class="ic ic-map" aria-hidden="true"><use href="#i-map"/></svg> 海圖設定</button>
             <button type="button" class="rp-panel-tab" id="tabRoute" role="tab" aria-controls="panelRoute" aria-selected="false" data-on-click="a38"><svg class="ic ic-compass" aria-hidden="true"><use href="#i-compass"/></svg> 路線規劃</button>
             <button type="button" class="rp-panel-tab" id="tabGear" role="tab" aria-controls="panelGear" aria-selected="false" data-on-click="a39"><svg class="ic ic-settings" aria-hidden="true"><use href="#i-settings"/></svg> 配件規劃</button>
@@ -5984,11 +6235,26 @@ const MAP_NAMES=SUB_DATA.MAP_NAMES;
 
 /* ===== PARTS (TC names from msgpack) ===== */
 const PARTS=SUB_DATA.PARTS;
+/* {地點id: 需要的探索性能}（飛空艇的部分地點未達標就不能去；潛水艇沒有） */
+const SUB_SURV_REQ=SUB_DATA.SUB_SURV_REQ||{};
 
 
 
 /* ===== SECTOR LOOKUP MAP (O(1) ID → row) ===== */
 const SECTOR_MAP=new Map(SUB_SECTORS.map(s=>[s[0],s]));
+
+/* ===== 航行耗時（分鐘）=====
+ * 潛水艇：(偵查距離＋航行距離)÷航速＋720。
+ * 飛空艇：每段航程、每站偵查各自除以航速後無條件捨去，再加 720（12 小時）；
+ * 公式與距離表同 FFXIVTC 飛空艇工具（以玩家實測驗證，誤差約 1 分）。order＝出發順序。 */
+const SHIP_IS_AIR=!!(SUB_DATA.KIND&&SUB_DATA.KIND.id==='air');
+function subTripMins(order,spd,totalDist){
+  if(!SHIP_IS_AIR)return totalDist/spd+720;
+  const first=SECTOR_MAP.get(order[0]);
+  let t=720,prev=first?SUB_HOMES[String(first[1])]:0;
+  for(const id of order){const e=(SUB_DIST[prev]||{})[id],sec=SECTOR_MAP.get(id);t+=Math.floor((e?e[0]:0)/spd)+Math.floor((sec?sec[7]||0:0)/spd);prev=id;}
+  return t;
+}
 
 /* ===== ROUTE CALCULATOR ===== */
 function subPerms(a){if(a.length<=1)return[a];const r=[];a.forEach((v,i)=>{subPerms([...a.slice(0,i),...a.slice(i+1)]).forEach(p=>r.push([v,...p]));});return r;}
@@ -6024,7 +6290,7 @@ function subFindRoutes(rank,stats,mustInc,mustExcl,mustIncMaps,mustExclMaps,must
     if(mustIncMaps.length&&!mustIncMaps.includes(mapId))return;
     if(mustExclMaps.includes(mapId))return;
     const homeId=SUB_HOMES[String(mapId)];if(homeId===undefined)return;
-    const mapSecs=SUB_SECTORS.filter(s=>s[1]===mapId&&s[5]<=rank&&!mustExcl.includes(s[0])&&(!filterByNodeState||nodeOn(s[1],s[2])));
+    const mapSecs=SUB_SECTORS.filter(s=>s[1]===mapId&&s[5]<=rank&&(SUB_SURV_REQ[s[0]]||0)<=explore&&!mustExcl.includes(s[0])&&(!filterByNodeState||nodeOn(s[1],s[2])));
     const mustInMap=mustInc.filter(id=>{const s=SECTOR_MAP.get(id);return s&&s[1]===mapId;});
     if(mustInMap.some(id=>!mapSecs.some(s=>s[0]===id)))return;
     const required=mustInMap.map(id=>SECTOR_MAP.get(id));
@@ -6066,7 +6332,7 @@ function subFindRoutes(rank,stats,mustInc,mustExcl,mustIncMaps,mustExclMaps,must
           return;
         }
       }
-      const timeMins=totalDist/spd+720;
+      const timeMins=subTripMins(order,spd,totalDist);
       if(useTime&&timeMins>desiredMin*1.01)return;
       const epm=Math.floor(exp/Math.floor(timeMins));
       raw.push({seq:seq++,mapId,minRank,exp,timeMins,epm,range:totalRng,tank,secCount:k,secIds:order});
@@ -6127,7 +6393,7 @@ function subAutoRoute(rank,stats,allowed,o){
   const better=(a,b)=>{for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]>b[i];}return false;};
   Object.keys(MAP_NAMES).map(Number).forEach(mapId=>{
     const homeId=SUB_HOMES[String(mapId)];if(homeId===undefined)return;
-    const avail=SUB_SECTORS.filter(s=>s[1]===mapId&&s[5]<=rank&&(!allow||allow.has(s[1]+'|'+s[2])));
+    const avail=SUB_SECTORS.filter(s=>s[1]===mapId&&s[5]<=rank&&(SUB_SURV_REQ[s[0]]||0)<=explore&&(!allow||allow.has(s[1]+'|'+s[2])));
     if(!avail.length)return;
     let prio=[];
     if(o.mode!=='exp'){prio=avail.filter(s=>prioVal(s)>0).sort((a,b)=>prioVal(b)-prioVal(a)||b[6]-a[6]);if(!prio.length)return;}
@@ -6159,11 +6425,11 @@ function subAutoRoute(rank,stats,allowed,o){
       if(bestP===null)return;
       seen++;
       const range=survR+bestTR;if(range>rngCap){rangeCut++;return;}
-      const timeMins=(survD+bestTD)/spd+720;
+      const order=new Array(k);for(let q=0;q<k;q++)order[q]=ids[pos[bestP[q]]];
+      const timeMins=subTripMins(order,spd,survD+bestTD);
       if(inc.size||exc.size){const h=new Date(o.depart+timeMins*60000).getHours();if(exc.has(h)||(inc.size&&!inc.has(h))){hourCut++;return;}}
       /* 同分：耗時短的優先 */
       if(bestKey&&key.every((v,i)=>v===bestKey[i])&&timeMins>=best.timeMins)return;
-      const order=new Array(k);for(let q=0;q<k;q++)order[q]=ids[pos[bestP[q]]];
       bestKey=key;best={mapId,secIds:order,exp,timeMins,range,score:key};
     };
     for(let n=1;n<=Math.min(5,M);n++){
@@ -6204,7 +6470,7 @@ self.onmessage = (e) => {
     try { self.postMessage({ id, ok: true, results: (fn === 'auto' ? subAutoRoute : subFindRoutes)(...args) }); }
     catch (err) { self.postMessage({ id, ok: false, error: String((err && err.message) || err) }); }
 };`;
-            const need = ['MAP_NAMES','SUB_HOMES','SUB_SECTORS','SUB_PATCH','SUB_TANK','SUB_DIST','SUB_RANKS','SUB_CAP','PARTS','SUB_LOOT','SUB_LOOT_TIER'];
+            const need = ['KIND','MAP_NAMES','SUB_HOMES','SUB_SECTORS','SUB_PATCH','SUB_TANK','SUB_DIST','SUB_RANKS','SUB_CAP','PARTS','SUB_LOOT','SUB_LOOT_TIER','SUB_SURV_REQ'];
             const dataJs = 'self.SUB_DATA = ' + JSON.stringify(Object.fromEntries(need.map(k => [k, SUB_DATA[k]]))) + ';\n';
             const url = URL.createObjectURL(new Blob([dataJs, core, glue], { type: 'text/javascript' }));
             worker = new Worker(url);
@@ -6416,6 +6682,19 @@ window.showConfirm = showConfirm;
         renderSoundToggle();
     }
     renderSoundToggle();
+    // 給內嵌的另一種船頁面用：由這裡響鈴、推播
+    if (!window.KIND_EMBED) window.__kindRing = { sound: () => playSound(), notify: (n, l) => showNotification(n, l) };
+    // 另一個頁面（另一種船，或別的分頁）改了共用設定時，這裡跟著更新
+    window.addEventListener('storage', e => {
+        const k = e.key || '';
+        if (/sub_alarm_mode$/.test(k)) { alarmMode = localStorage.getItem('sub_alarm_mode') || 'soft'; renderSoundToggle(); }
+        if (/sub_volume$/.test(k)) { volume = parseFloat(localStorage.getItem('sub_volume') || '0.5'); const vs = document.getElementById('volumeSlider'); if (vs) vs.value = volume; }
+        if (/sub_(palette|theme)$/.test(k) && window.SubPalette) window.SubPalette.init();
+        if (/sub_notify_on$/.test(k) && typeof renderNotifBtn === 'function') renderNotifBtn();
+        if (/sub_(rail|tab)_order$/.test(k) && typeof applyNavOrders === 'function') applyNavOrders();
+        if (/sub_custom_links$/.test(k) && typeof loadCustomLinks === 'function') loadCustomLinks();
+        if (/sub_rp_layout$/.test(k) && typeof rpLayoutApply === 'function') rpLayoutApply();
+    });
 
     // 推播開關（每台裝置各自記；沒設定過時沿用瀏覽器權限）
     const NOTIF_KEY = 'sub_notify_on';
@@ -6446,15 +6725,18 @@ window.showConfirm = showConfirm;
             renderNotifBtn();
         });
     }
-    function showNotification(name) {
+    function showNotification(name, label) {
+        if (window.KIND_EMBED) { try { if (window.parent.__kindRing) return window.parent.__kindRing.notify(name, label || KIND.label); } catch (e) {} }
         if (!notifEnabled()) return;
-        try { new Notification("潛水艇回港通知", { body: `${name} 已經回到港口了！` }); } catch (e) { /* 部分手機瀏覽器不支援直接建立通知 */ }
+        try { new Notification((label || KIND.label) + "回港通知", { body: `${name} 已經回到港口了！` }); } catch (e) { /* 部分手機瀏覽器不支援直接建立通知 */ }
     }
     document.addEventListener('DOMContentLoaded', renderNotifBtn);
     if (document.readyState !== 'loading') setTimeout(renderNotifBtn, 0);
     function changeAlarm(val) { alarmMode = val; localStorage.setItem('sub_alarm_mode', val); if (val !== 'off') { try { localStorage.setItem('sub_alarm_last', val); } catch (e) {} playSound(); } }
     function testVolume(val) { volume = parseFloat(val); localStorage.setItem('sub_volume', val); playSound(); }
     function playSound() {
+        // 內嵌的另一種船頁面：交給外層頁面發聲（外層的音效已經被使用者啟用過）
+        if (window.KIND_EMBED) { try { if (window.parent.__kindRing) return window.parent.__kindRing.sound(); } catch (e) {} }
         if (alarmMode === 'off') return;
         // 重用同一個 AudioContext，不再每次新建
         if (!_audioCtx || _audioCtx.state === 'closed') {
@@ -6513,39 +6795,20 @@ window.showConfirm = showConfirm;
     // ── 更新內容通知（每位使用者、每個瀏覽器只顯示一次）──
     // 之後要再通知：改 id 與 items，所有人就會再看到一次
     const UPDATE_NOTICE = {
-        id: '2.5.0',
-        title: '🆕 2.5.0 更新',
-        date: '2026/12/05',
-        tour: true,
+        id: '2.6.0',
+        title: '🆕 2.6.0 更新',
+        date: '2026/12/12',
+        tour: false,
         pages: [
-            { tab: '庫存管理', icon: 'package', title: '新功能：庫存管理',
-              lead: '上方標籤（手機：下方「庫存」）→ 每個群組記青磷水和魔導機械修理材料',
-              items: ['船出發時自動扣青磷水；「今天需要」只算今天回港、可以再派出的船',
-                      '庫存設定所有群組共用，低於設定時在艦隊頁提醒「建議補貨」',
-                      '右邊概況欄：今天概況、待修理、庫存設定、最近紀錄；中間可拖曳調整寬度'] },
-            { tab: '配件耐久', icon: 'wrench', title: '新功能：配件耐久與修理材料',
-              lead: '船艇設定 → 可以填四個部位目前的耐久',
-              items: ['每次出發依航線自動扣耐久（依遊戲公式計算）',
-                      '剩一趟或低於 30% 用黃色提醒，真的損壞才用紅色',
-                      '損壞的船再出發時，自動扣除群組的修理材料',
-                      '材料不足時，艦隊頁上方會提醒'] },
-            { tab: '船艇日誌', icon: 'list', title: '新功能：船艇日誌',
-              lead: '左側「日誌」（手機：工具 → 船艇日誌）',
-              items: ['自動記錄出發、升級、換配件、新增與刪除',
-                      '補貨、修理、扣青磷水也會記下來',
-                      '可以依船、依類型篩選，最多保留 500 筆'] },
-            { tab: '介面', icon: 'layout-grid', title: '介面重新整理',
-              lead: '用第一次看到的角度重新檢視整個網站',
-              items: ['已回港的船可另外設定排序：船艇名稱、最早回港、等級、出航時間',
-                      '左側工具列、上方標籤可以拖曳調整順序，也能加自訂分隔線',
-                      '路線規劃、配件規劃可切換上下分區或左右分區',
-                      '手機：下方選單加上「更多」、群組標籤可以收合、船卡次要資訊收合',
-                      '下拉選單、數字框重新設計，顏色改得比較柔和'] },
+            { tab: '飛空艇', icon: 'ship-wheel', title: '新功能：飛空艇模式',
+              lead: '標題旁的「潛水艇／飛空艇」可以直接切換，不用重新整理',
+              items: ['飛空艇也有艦隊、海圖設定、路線規劃、配件規劃、配件製作和庫存管理',
+                      '航行時間、經驗和可撈到的物品，都依遊戲數據計算',
+                      '兩種船的船隊分開記錄，左側功能列和介面設定共用'] },
             { tab: '其他', icon: 'sparkles', title: '其他改進',
-              lead: '完整內容請看「開發日記」。看完可以跟著導覽走一次新功能的位置。',
-              items: ['鬧鐘巨集加上使用說明，每 15 行自動分段',
-                      '頁尾加上聯絡信箱',
-                      '修正：手機版群組標籤收起後，展開按鈕消失'] }
+              lead: '完整內容請看「開發日記」。',
+              items: ['桌機版：版本和作者移到左側功能列最下方',
+                      '修正：艦隊切換群組時，群組面板高度會跳動'] }
         ]
     };
 
@@ -6565,6 +6828,7 @@ window.showConfirm = showConfirm;
     }
     function unGo(i) { _unPage = Math.max(0, Math.min(UPDATE_NOTICE.pages.length - 1, i)); renderUpdateNotice(); }
     function showUpdateNoticeIfNeeded() {
+        if (window.KIND_EMBED) return;   // 切換船種時的另一頁不再跳一次
         try { if (localStorage.getItem('sub_seen_update') === UPDATE_NOTICE.id) return; } catch (e) { return; }
         // 第一次來、還沒有任何船：先看新手引導，不用讀更新內容
         if (!savedTimers.length && !localStorage.getItem('sub_seen_update')) { try { localStorage.setItem('sub_seen_update', UPDATE_NOTICE.id); } catch (e) {} return; }
@@ -7324,7 +7588,7 @@ window.showConfirm = showConfirm;
             id: 'timer_' + Date.now() + '_' + (++_timerIdCounter) + '_' + Math.random().toString(36).substr(2, 5),
             name, level, startTime: now, endTime, totalSeconds,
             parts: createDefaultNewShipParts(),
-            group
+            group, kind: SHIP_KIND
         };
         getActiveTimers().push(timerData);
         saveActiveTimers();
@@ -7608,7 +7872,7 @@ window.showConfirm = showConfirm;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         if (typeof callback === 'function') callback();
     }
-    function testAlarm() { playSound(); showNotification("測試潛水艇"); }
+    function testAlarm() { playSound(); showNotification("測試" + KIND.label); }
     // 文字辨識引擎很大（程式＋繁中語言檔），第一次上傳截圖時才下載
     function initOCR() { statusText.innerHTML = icHtml("📷 第一次辨識時會先下載辨識引擎，需要等一下。"); }
     function ensureOCR() {
@@ -7695,7 +7959,7 @@ window.showConfirm = showConfirm;
         // 船名：第一個括號／「N級」／「正在探索」之前
         const cut = line.search(/[\[【〔「（(［|]|\d{1,3}\s*級|正\s*在\s*探|剩\s*.{0,2}\s*時\s*間|\d{1,2}\s*(天|小\s*時|分\s*鐘)/);
         let name = ocrCleanName(cut > 0 ? line.slice(0, cut) : (cut === 0 ? '' : line));
-        name = name.replace(/^(請選擇潛水艇|請選擇|所持燃料數|所持)/, '');
+        name = name.replace(/^(請選擇潛水艇|請選擇飛空艇|請選擇|所持燃料數|所持)/, '');
         const lvM = flat.match(/(\d{1,3})級/);
         const secs = ((d ? +d[1] : 0) * 86400) + ((h ? +h[1] : 0) * 3600) + ((m ? +m[1] : 0) * 60);
         return { name, level: lvM ? lvM[1] + '級' : '', lvNum: lvM ? +lvM[1] : 0, secs, bad: !!bad || secs <= 0 };
@@ -7804,7 +8068,7 @@ window.showConfirm = showConfirm;
             if (p.state === 'ok') ok++; else added++;
         });
         const n = ok + added;
-        let msg = n > 0 ? `🎉 同步 ${n} 艘潛水艇！${added ? `（新增 ${added} 艘）` : ''}${activeGroup !== GROUP_ALL ? `（範圍：${activeGroup}）` : ''}` : (rows.length ? '⚠️ 沒有可以更新的船。' : '⚠️ 找不到資料。');
+        let msg = n > 0 ? `🎉 同步 ${n} 艘${KIND.label}！${added ? `（新增 ${added} 艘）` : ''}${activeGroup !== GROUP_ALL ? `（範圍：${activeGroup}）` : ''}` : (rows.length ? '⚠️ 沒有可以更新的船。' : '⚠️ 找不到資料。');
         if (skipped.length) msg += `　${skipped.length} 艘無法判斷是哪一艘（${skipped.join('、')}），未更新`;
         if (badTime.length) msg += `　${badTime.length} 艘時間沒讀完整（${badTime.join('、')}），未更新`;
         statusText.innerHTML = icHtml(msg);
@@ -7937,7 +8201,7 @@ window.showConfirm = showConfirm;
     // ══ 船艇性能／配件設定 ══════════════════════════════════
 
     // 部件等第清單：由 PARTS（唯一的部件資料來源）產生
-    const PART_CODE_TO_GRADE = { S: "1", U: "2", W: "3", C: "4", SY: "5", SM: "1改", UM: "2改", WM: "3改", CM: "4改", SYM: "5改" };
+    const PART_CODE_TO_GRADE = KIND.grades;
     const PART_GRADES = (() => {
         const base = {};
         PARTS.hull.forEach(r => { const g = PART_CODE_TO_GRADE[r[0]]; if (!g.endsWith('改')) base[g] = r[1]; });
@@ -7949,14 +8213,14 @@ window.showConfirm = showConfirm;
         }));
     })();
     const PART_KEYS = ["hull", "stern", "bow", "bridge"];
-    const PART_LABELS = { hull: "船體", stern: "船尾", bow: "船首", bridge: "艦橋" };
+    const PART_LABELS = KIND.partLabels;
     const STAT_KEYS = ["explore", "gather", "speed", "range", "favor"];
     const STAT_LABELS = { explore: "探索", gather: "收集", speed: "航速", range: "航距", favor: "恩惠" };
 
     // ── 等級基礎值表（51~145 級，[探查, 收集, 速度, 距離, 恩惠]）。表外等級一律視為 0 ──
     // 由 SUB_RANKS（官方等級表：[升級經驗, 航速, 航距, 探索, 收集, 恩惠]）產生；51 級起才有性能加成
     const LEVEL_STAT_TABLE = Object.fromEntries(Object.entries(SUB_RANKS)
-        .filter(([lv]) => +lv >= 51)
+        .filter(([lv]) => +lv >= (KIND.id === 'air' ? 1 : 51))   // 飛空艇 1 級起就有（等級本身不加性能，全為 0）
         .map(([lv, r]) => [lv, [r[3], r[4], r[1], r[2], r[5]]]));
 
     // ── 部位配件加成表（各部位 × 10 個等第，[探索性能, 收集性能, 巡航速度, 航行距離, 恩惠]） ──
@@ -8385,7 +8649,7 @@ window.showConfirm = showConfirm;
 
     // 配件耐久：t.dur = { hull: 85.5, ... }（百分比，沒填的部位不記）
     const DUR_LOW = 30;
-    const PART_NAME_ZH = { hull: '船體', stern: '船尾', bow: '船首', bridge: '艦橋' };
+    const PART_NAME_ZH = KIND.partLabels;
     function shipDurMin(t) {
         if (!t.dur) return null;
         let m = null;
@@ -8510,7 +8774,7 @@ window.showConfirm = showConfirm;
             }
         }
         const lpi = document.getElementById(`lpartsin-${id}`);
-        if (lpi) { lpi.textContent = code; lpi.title = code ? `配件：${code}（船體・船尾・船首・艦橋）` : ''; }
+        if (lpi) { lpi.textContent = code; lpi.title = code ? `配件：${code}（${KIND.partNames.join('・')}）` : ''; }
         applyNameDisplay(t);
     }
     // 船名旁的顯示設定：等級、配件、備註（每艘船各自設定）
@@ -8997,7 +9261,7 @@ window.showConfirm = showConfirm;
         if (visible > 0) return;
         const none = list.length === 0;
         box.classList.toggle('compact', !none);
-        document.getElementById('fleetEmptyTitle').textContent = none ? '還沒有潛水艇' : `「${activeGroup}」還沒有船`;
+        document.getElementById('fleetEmptyTitle').textContent = none ? '還沒有' + KIND.label : `「${activeGroup}」還沒有船`;
         document.getElementById('fleetEmptyKbd').hidden = !none;
         document.getElementById('fleetEmptyIntro').hidden = !none;
     }
@@ -9194,6 +9458,7 @@ window.showConfirm = showConfirm;
             }
             if (!force && html === _ginvHtml) return;
             _ginvHtml = html; bar.innerHTML = html; bar.hidden = !html;
+            bar.querySelectorAll('.ginv-sum .ginv-item').forEach(el => { if (!el.title) el.title = el.textContent; });
             return;
         }
         const list = [activeGroup];
@@ -9217,6 +9482,7 @@ window.showConfirm = showConfirm;
         });
         if (!force && html === _ginvHtml) return;
         _ginvHtml = html; bar.innerHTML = html; bar.hidden = !html;
+        bar.querySelectorAll('.ginv-item small').forEach(el => { el.title = el.textContent; });
     }
     function groupInvFillModal(g) {
         const inv = (g && groupInv[g]) || {};
@@ -9981,7 +10247,8 @@ window.showConfirm = showConfirm;
     const MAP_DATA = Object.keys(MAP_NAMES).map(Number).map(id => ({
         id,
         name: `${id} - ${MAP_NAMES[id]}`,
-        nodes: genNodes(SUB_SECTORS.filter(s => s[1] === id).length),
+        nodes: KIND.id === 'air' ? SUB_SECTORS.filter(s => s[1] === id).sort((a, b) => a[0] - b[0]).map(s => s[2])   // 飛空艇地點編號是 01～24
+            : genNodes(SUB_SECTORS.filter(s => s[1] === id).length),
     }));
 
     // 儲存格式：{ "標籤": { "1": ["A","C",...], "2": [...] }, ... }
@@ -10444,7 +10711,7 @@ window.showConfirm = showConfirm;
             Object.keys(MAP_NAMES).forEach(m => {
                 const im = document.createElement('img');
                 im.dataset.m = m; im.alt = `${MAP_NAMES[m]}海圖`; im.decoding = 'async'; im.draggable = false;
-                im.src = `data/maps/${m}.jpg`;
+                im.src = `${KIND.mapDir}${m}.jpg`;
                 box.prepend(im);
             });
         }
@@ -11273,13 +11540,14 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
     }
 
     function craftGradeLabel(cls) {
-        return cls <= 5 ? String(cls) : `${cls - 5}改`;
+        const mf = KIND.modFrom;   // 改級從第幾個船級開始（潛水艇 6；飛空艇沒有改級）
+        return !mf || cls < mf ? String(cls) : `${cls - mf + 1}改`;
     }
 
     // ── 緊湊選擇器：船級 + 部位 ──
     let craftSelectedClass = 1;   // 目前選中的船級編號
-    let craftSelectedSort  = 1;   // 目前選中的部位排序（1船體 2船尾 3船首 4艦橋）
-    const CRAFT_PART_NAMES = ['船體', '船尾', '船首', '艦橋'];
+    let craftSelectedSort  = 1;   // 目前選中的部位排序（1船體 2船尾 3船首 4艦橋；飛空艇 1船體 2艤裝 3船首 4船尾）
+    const CRAFT_PART_NAMES = KIND.partNames;
 
     function craftBuildGrid() {
         const container = document.getElementById('craftGridTable');
@@ -11295,7 +11563,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         // 表頭列：空格 + 各船級完整名稱
         const headCells = classNums.map(cls => {
             const name = classMap.get(cls);
-            return `<th class="craft-col-head${cls === 6 ? ' craft-mod-start' : ''}">${name}</th>`;
+            return `<th class="craft-col-head${cls === KIND.modFrom ? ' craft-mod-start' : ''}">${name}</th>`;
         }).join('');
 
         // 資料列：各部位 × 各船級
@@ -11308,17 +11576,17 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
                 });
                 if (!partKey) return `<td></td>`;
                 const p = CRAFT_PARTS[partKey];
-                return `<td class="craft-grid-cell${cls === 6 ? ' craft-mod-start' : ''}" role="button" tabindex="0"
+                return `<td class="craft-grid-cell${cls === KIND.modFrom ? ' craft-mod-start' : ''}" role="button" tabindex="0"
                     data-cls="${cls}" data-sort="${sort}" title="${p.className} ${p.part}：點一下 +1"
                     data-on-click="a177"><span class="craft-lbl">${craftGradeLabel(cls)}</span></td>`;
             }).join('');
             return `<tr><th class="craft-row-head">${partName}</th>${cells}</tr>`;
         }).join('');
 
-        const nBase = classNums.filter(c => c <= 5).length, nMod = classNums.length - nBase;
+        const nBase = KIND.modFrom ? classNums.filter(c => c < KIND.modFrom).length : classNums.length, nMod = classNums.length - nBase;
         container.innerHTML = `<table class="craft-grid-table">
-            <thead><tr class="craft-group-row"><th class="craft-corner" rowspan="2">部位</th><th colspan="${nBase}" class="craft-group-head">一般</th><th colspan="${nMod}" class="craft-group-head craft-mod-start">改級</th></tr>
-            <tr>${headCells}</tr></thead>
+            <thead>${nMod ? `<tr class="craft-group-row"><th class="craft-corner" rowspan="2">部位</th><th colspan="${nBase}" class="craft-group-head">一般</th><th colspan="${nMod}" class="craft-group-head craft-mod-start">改級</th></tr>
+            <tr>${headCells}</tr>` : `<tr><th class="craft-corner">部位</th>${headCells}</tr>`}</thead>
             <tbody>${bodyRows}</tbody>
         </table>`;
 
@@ -11703,7 +11971,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         });
 
         // ── 欄 1：計算隊列（已選配件）── 配件是最終製作目標，需追蹤庫存 ──
-        const PART_SORT_ORDER = { '船體': 1, '船尾': 2, '船首': 3, '艦橋': 4 };
+        const PART_SORT_ORDER = Object.fromEntries(KIND.partNames.map((n, i) => [n, i + 1]));
         const col1Rows = [...craftSelectedParts]
             .sort((a, b) => {
                 const pa = CRAFT_PARTS[a.name], pb = CRAFT_PARTS[b.name];
@@ -13047,6 +13315,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         chart: { label: '開圖', icon: '<svg class="ic ic-map" aria-hidden="true"><use href="#i-map"/></svg>', desc: '去撞<b>能開出新地點</b>的地點。依「海圖」勾選的進度判斷哪些還沒開；回港後如果開了新地點，記得到「海圖」勾起來。' },
         gold:  { label: '撈金', icon: '<svg class="ic ic-coins" aria-hidden="true"><use href="#i-coins"/></svg>', desc: '固定走溺沒海的<b>撈金航線</b>。會檢查等級、航距、海圖能不能跑，不夠時列出差距；收集、恩惠、探索則列出建議值。' }
     };
+    if (KIND.id === 'air') delete AUTO_NAV_MODES.gold;   // 撈金是潛水艇溺沒海的固定航線，飛空艇沒有
     const SUB_UNLOCK = SUB_DATA.SUB_UNLOCK || {};
     // 物品 → 可掉落的地點與層級
     const AUTO_ITEM_SRC = (() => {
@@ -13803,7 +14072,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             if (sec[5] > minRank) minRank = sec[5];
             prev = id;
         }
-        return { timeMins: (survD + td) / spd + 720, range: survR + tr, exp, minRank };
+        return { timeMins: subTripMins(secIds, spd, survD + td), range: survR + tr, exp, minRank };
     }
     function subRouteLetters(r) {
         return r.secIds.map(id => { const s = SECTOR_MAP.get(id); return s ? s[2] : '?'; }).join('→');
@@ -14234,13 +14503,14 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             });
 
             // T3/T2/T1：所有站道具合併，各標籤帶 tooltip 顯示來源站 + 探索值
-            const tiers = [
+            // 飛空艇的掉落物沒有探索門檻分層：只列一組「可能掉落」
+            const tiers = KIND.id === 'air' ? [{ label: '可能掉落', key: 't2', lootKey: 'lootT2', noThr: true }] : [
                 { label: 'T3 探索高', key: 't3', lootKey: 'lootT3' },
                 { label: 'T2 探索中', key: 't2', lootKey: 'lootT2' },
                 { label: 'T1 探索低', key: 't1', lootKey: 'lootT1' },
             ];
             const tieredLootHtml = tiers.map(tier => {
-                const exploreNums = secData.map(sec => {
+                const exploreNums = tier.noThr ? '' : secData.map(sec => {
                     const thr = sec[tier.key];
                     const unmetCls = playerExplore < thr ? ' rp-unmet' : '';
                     return `<span class="rp-tier-expnum${unmetCls}">${thr}</span>`;
@@ -14724,6 +14994,26 @@ window.toggleUploadZone = function(btn) {
             }
         }, 1000);
     }
+
+    // 另一種船（正在看潛水艇時的飛空艇，或反過來）沒有卡片在倒數；改由這裡在回港時響鈴、推播
+    (function startOtherKindWatch() {
+        const since = Date.now(), fired = new Set();
+        setInterval(() => {
+            const now = Date.now();
+            // 內嵌頁面不用看（外層會響）；另一種船的頁面已在背景載好時，由它自己的倒數響鈴
+            const quiet = window.KIND_EMBED || window.__kindFrameReady;
+            for (const t of (window.otherKindShips ? window.otherKindShips() : [])) {
+                const end = Number(t && t.endTime) || 0;
+                if (!end || end > now || end < since) continue;
+                const key = t.id + '|' + end;
+                if (fired.has(key)) continue;
+                fired.add(key);
+                if (quiet) continue;
+                playSound();
+                showNotification(t.name, KIND.otherLabel);
+            }
+        }, 5000);
+    })();
 
     // 房間視圖提示：正在看誰的艦隊、修改會不會同步給房主
     function updateRoomBanner() {
