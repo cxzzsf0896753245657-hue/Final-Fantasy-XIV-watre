@@ -727,14 +727,17 @@ window.UI_ACTIONS = {
                     const ps = document.getElementById('gpPresetSelect'), P = (window.SUB_DATA && SUB_DATA.GP_PRESETS) || {}, H = (window.SUB_DATA && SUB_DATA.GP_PRESET_HINTS) || {};
                     if (ps) {
                         ps.querySelectorAll('optgroup').forEach(g => g.remove());
-                        const g = document.createElement('optgroup'); g.label = '常用';
-                        Object.keys(P).forEach(key => {
-                            const o = document.createElement('option'); o.value = key;
-                            o.textContent = ['hull', 'stern', 'bow', 'bridge'].map(k => P[key][k] || '-').join('');
-                            if (H[key]) o.title = H[key];
-                            g.appendChild(o);
+                        const T = SUB_DATA.GP_PRESET_LABELS || {};
+                        Object.entries(SUB_DATA.GP_PRESET_GROUPS || { '常用': Object.keys(P) }).forEach(([label, keys]) => {
+                            const g = document.createElement('optgroup'); g.label = label;
+                            keys.filter(key => P[key]).forEach(key => {
+                                const o = document.createElement('option'); o.value = key;
+                                o.textContent = ['hull', 'stern', 'bow', 'bridge'].map(k => P[key][k] || '-').join('') + (T[key] ? `（${T[key]}）` : '');
+                                if (H[key]) o.title = H[key];
+                                g.appendChild(o);
+                            });
+                            ps.appendChild(g);
                         });
-                        ps.appendChild(g);
                     }
                     const note = document.querySelector('.cfg-rt-note'); if (note) { note.textContent = '依配件自動計算（飛空艇等級不加性能）'; note.title = '飛空艇的性能全部來自配件'; }
                 }
@@ -1626,17 +1629,8 @@ window.UI_ACTIONS = {
             box-shadow: inset 5px 0 0 var(--accent-color); }
         #timerList.list-mode .timer-card:hover .timer-name { color: var(--accent-color); }
         /* ══ 卡片／條列切換轉場 ══ */
-        html.fl-vt::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.22,.8,.24,1); }
-        html.fl-vt::view-transition-old(*), html.fl-vt::view-transition-new(*) { animation-duration: .3s; }
-        html.fl-vt::view-transition-group(.fl-card) { overflow: clip; border-radius: 8px; }
-        html.fl-vt::view-transition-old(.fl-card), html.fl-vt::view-transition-new(.fl-card) { height: auto; width: auto; object-fit: none; object-position: left top; }
-        html.fl-vt::view-transition-old(.fl-card) { animation: flOut var(--fl-out, var(--duration-quick)) var(--ease-smooth-out) both; }
-        html.fl-vt::view-transition-new(.fl-card) { animation: flNew var(--fl-in, var(--duration-fast)) var(--ease-smooth-out) var(--fl-in-delay, var(--duration-micro)) both; }
-        @keyframes flOut { from { opacity: 1; } to { opacity: 0; } }
-        @keyframes flNew { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes flIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-        #timerList.fl-anim > .timer-card, #timerListHead.fl-anim { animation: flIn var(--duration-fast) var(--ease-smooth-out) both; }
-        @media (prefers-reduced-motion: reduce) { #timerList.fl-anim > .timer-card, #timerListHead.fl-anim { animation: none; } }
+        .fl-ghost { position: absolute !important; left: 0; top: 0; width: 0; height: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; pointer-events: none; z-index: 5; display: block !important; }
+        .fl-ghost > .timer-card { position: absolute !important; margin: 0 !important; min-width: 0 !important; max-width: none !important; box-sizing: border-box; transition: none !important; }
         /* 中等寬度：拿掉標籤欄 */
         @container fleet (max-width: 1379px) {
             #timerListHead, #timerList.list-mode .timer-card {
@@ -2421,13 +2415,51 @@ window.UI_ACTIONS = {
         .fleet-sort-set { width: 34px; height: 34px; flex-shrink: 0; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--edit-border); background: var(--edit-bg); color: var(--text-muted); cursor: pointer; }
         .fleet-sort-set:hover { color: var(--accent-color); border-color: var(--accent-color); }
         .fleet-sort-set.custom { color: var(--accent-color); }
-        .dsort-list, .dsort-dir { display: grid; gap: 6px; }
-        .dsort-list { grid-template-columns: 1fr 1fr; }
-        .dsort-dir { grid-template-columns: 1fr 1fr; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--edit-border); }
-        .dsort-list label, .dsort-dir label { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--edit-border); border-radius: 9px; font-size: 13.5px; cursor: pointer; }
-        .dsort-list label:has(input:checked), .dsort-dir label:has(input:checked) { border-color: var(--accent-color); background: rgba(var(--accent-rgb), .1); }
-        .dsort-list input, .dsort-dir input { accent-color: var(--accent-color); margin: 0; }
-        .dsort-note { margin: 10px 0 0; font-size: 12px; color: var(--attn-color); }
+        /* 艦隊工具列這一排共用同一個規格，顏色只用來表示狀態 */
+        .fleet-toolbar-right > .grp-redepart-btn, .fleet-toolbar-right > .fleet-add-btn, .fleet-toolbar-right > .fleet-layout-toggle,
+        .fleet-toolbar-right > .fleet-cols-reset, .fleet-toolbar-right > .fleet-sort-wrap, .fleet-toolbar-right > .fleet-sort-set {
+            box-sizing: border-box; height: 34px; gap: 6px; border: 1px solid var(--edit-border); border-radius: 8px;
+            background: var(--edit-bg); color: var(--text-color); box-shadow: none; opacity: 1; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap;
+            transition: color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out);
+        }
+        .fleet-toolbar-right > .grp-redepart-btn, .fleet-toolbar-right > .fleet-add-btn, .fleet-toolbar-right > .fleet-cols-reset { padding: 0 12px; }
+        .fleet-toolbar-right > .fleet-sort-wrap:not(#_) { padding: 0 10px; background: var(--edit-bg); border-color: var(--edit-border); }
+        .fleet-toolbar-right > .fleet-sort-wrap:not(#_):is(:hover, :focus-within) { border-color: var(--accent-color); }
+        .fleet-toolbar-right > .fleet-sort-set { width: 34px; padding: 0; }
+        .fleet-toolbar-right svg.ic { width: 15px; height: 15px; vertical-align: middle; }
+        .fleet-toolbar-right .fleet-add-icon, .fleet-toolbar-right .fleet-sort-icon { display: inline-grid; place-items: center; width: 15px; font-size: 15px; line-height: 1; color: inherit; }
+        .fleet-toolbar-right > .fleet-add-btn:hover, .fleet-toolbar-right > .fleet-cols-reset:hover, .fleet-toolbar-right > .fleet-sort-set:hover,
+        .fleet-toolbar-right > .grp-redepart-btn:not(.is-empty):hover, .fleet-toolbar-right > .fleet-sort-wrap:hover { background: var(--edit-bg); border-color: var(--accent-color); color: var(--accent-color); box-shadow: none; opacity: 1; }
+        .fleet-toolbar-right > .grp-redepart-btn, .fleet-toolbar-right > .fleet-sort-set.custom { color: var(--accent-color); }
+        .fleet-toolbar-right > .grp-redepart-btn.is-empty { color: var(--text-muted); }
+        .fleet-toolbar-right > .grp-redepart-btn.is-empty .grp-rd-count { background: color-mix(in srgb, var(--text-color) 14%, transparent); color: inherit; }
+        .fleet-toolbar-right > .fleet-layout-toggle button { height: 100%; padding: 0 12px; gap: 6px; font: inherit; color: var(--text-muted); opacity: 1; }
+        .fleet-toolbar-right > .fleet-layout-toggle button + button { border-left: 0; }
+        .fleet-toolbar-right > .fleet-layout-toggle button:focus-visible { outline-offset: -2px; border-radius: 7px; }
+        .fleet-toolbar-right > .fleet-layout-toggle button:hover { color: var(--accent-color); }
+        .fleet-toolbar-right > .fleet-layout-toggle button[aria-pressed="true"] { font-weight: inherit; color: var(--accent-color); }
+        .fleet-toolbar-right > .fleet-sort-wrap #sortSelect:not(#_) { height: 100%; background: transparent; color: inherit; font: inherit; }
+        /* 艦隊設定視窗：一列一個設定，選項併成一條 */
+        #doneSortModal .sub-modal-box { width: 420px; outline: none; }
+        .fs-sec + .fs-sec { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--edit-border); }
+        .fs-h { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--text-strong); }
+        .fs-i { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -5px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+        .fs-i svg.ic { width: 15px; height: 15px; }
+        .fs-i:hover, .fs-i[aria-expanded="true"] { color: var(--accent-color); }
+        .fs-hint, .fs-note { margin: 0 0 10px; font-size: 12px; line-height: 1.6; color: var(--text-muted); }
+        .fs-hint[hidden], .fs-note[hidden] { display: none; }
+        .fs-note { margin: 8px 0 0 52px; color: var(--attn-color); }
+        .fs-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; }
+        .fs-row + .fs-row { margin-top: 8px; }
+        .fs-k { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+        .fs-seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--edit-border); border-radius: 8px; background: var(--edit-bg); }
+        .fs-seg label { position: relative; flex: 1 1 auto; display: grid; place-items: center; min-height: 32px; padding: 0 6px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--text-muted); cursor: pointer; transition: background var(--duration-quick) var(--ease-smooth-out), color var(--duration-quick) var(--ease-smooth-out); }
+        .fs-seg.even label { flex: 1 1 0; }
+        .fs-seg label:hover { color: var(--accent-color); }
+        .fs-seg label:has(input:checked) { background: var(--accent-color); color: #fff; }
+        .fs-seg label:has(input:focus-visible) { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+        .fs-seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+        @media (max-width: 640px) { .fs-seg label { min-height: 38px; } }
         .fleet-sort-icon { font-size: 13px; color: var(--text-muted); flex-shrink: 0; }
         .fleet-sort-wrap select {
             background: var(--edit-bg); border: none; color: var(--text-color);
@@ -3550,6 +3582,15 @@ window.UI_ACTIONS = {
         .gp-stat-badge { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--edit-border); border-radius: 8px; padding: 4px 10px; font-size: 12px; background: rgba(255,255,255,0.03); }
         body.light-mode .gp-stat-badge { background: rgba(0,0,0,0.02); }
         .gp-stat-badge-label { color: var(--text-muted); font-size: 11px; }
+        /* 飛空艇：配件超過乘載力 */
+        .cap-over, .cap-over .gp-stat-badge-label, .cap-over .gp-stat-badge-val, #timerList.list-mode .list-parts-in.cap-over { color: #ffb4ae !important; }
+        body.light-mode .cap-over, body.light-mode .cap-over .gp-stat-badge-label, body.light-mode .cap-over .gp-stat-badge-val, body.light-mode #timerList.list-mode .list-parts-in.cap-over { color: #a3211a !important; }
+        .gp-stat-badge.cap-over { border-color: currentColor; }
+        .cap-over .ic { width: 12px; height: 12px; flex-shrink: 0; vertical-align: -2px; }
+        .cfg-cap { margin-top: 10px; font-size: 13px; color: var(--text-muted); }
+        .cfg-cap b { color: var(--text-color); font-variant-numeric: tabular-nums; }
+        .cfg-cap.cap-over { font-weight: 600; } .cfg-cap.cap-over b { color: inherit; }
+        html[data-kind="air"] .sm-sp-stats { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.35fr); }
         .gp-stat-badge-val { font-weight: 800; color: var(--accent-color); font-size: 13px; }
 
         /* 物品卡片 */
@@ -5020,7 +5061,7 @@ window.icHtml = function (t) {
     <button type="button" class="rail-btn" data-view="content_log" data-title="船艇日誌" data-desc="自動記錄出發、升級、換配件、新增與刪除"><span class="rail-ico" aria-hidden="true"><svg class="ic ic-list" aria-hidden="true"><use href="#i-list"/></svg></span><span class="rail-lbl">日誌</span></button>
     <button type="button" class="rail-btn" data-view="content4" data-title="開發日記" data-desc="版本更新紀錄"><span class="rail-ico" aria-hidden="true"><svg class="ic ic-notebook-pen" aria-hidden="true"><use href="#i-notebook-pen"/></svg></span><span class="rail-lbl">開發</span></button>
     <button type="button" class="rail-add-sep" id="railAddSep" title="加入分隔線（加入後可以拖曳到想要的位置）" aria-label="加入分隔線"><span aria-hidden="true">＋</span><span class="rail-add-line" aria-hidden="true"></span></button>
-    <div class="rail-credit" title="版本・作者"><span>2.6.6</span><span>阿緋@鳳凰</span></div>
+    <div class="rail-credit" title="版本・作者"><span>2.6.7</span><span>阿緋@鳳凰</span></div>
 </nav>
 <div id="deskDrawerBackdrop" hidden></div>
 
@@ -5032,7 +5073,7 @@ window.icHtml = function (t) {
             <button type="button" class="drawer-close" id="drawerClose" aria-label="關閉面板" title="關閉（Esc）"><svg class="ic ic-x" aria-hidden="true"><use href="#i-x"/></svg></button>
         </div>
         <div class="header-wrapper">
-            <h1><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器2.6.6 <span>阿緋@鳳凰</span></h1>
+            <h1><svg class="ic ic-sub" aria-hidden="true"><use href="#i-sub"/></svg> FF14 潛水艇計時器2.6.7 <span>阿緋@鳳凰</span></h1>
             <!-- 手機工具頁：推播、音效收成一項 -->
             <div class="lp-notif-bar">
                 <button type="button" class="lp-notif-toggle" id="lpNotifToggle" aria-expanded="false" aria-controls="lpControls"><svg class="ic ic-bell" aria-hidden="true"><use href="#i-bell"/></svg><b>通知</b><span id="lpNotifSum"></span><svg class="ic lp-notif-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -5256,6 +5297,14 @@ window.icHtml = function (t) {
             <button type="button" class="collapsible-btn" data-on-click="a36" aria-expanded="false" aria-controls="content4"><span>+</span> 開發日記</button>
             <div id="content4" class="content">
                 <div class="u38" style="color: var(--text-color);">
+                   <div class="u39" style="color: var(--accent-color);"><svg class="ic ic-calendar-days" aria-hidden="true"><use href="#i-calendar-days"/></svg> 2027/01/01　v2.6.7</div>
+                    <ul class="u40">
+                        <li>齒輪設定可以選再出發時有部件損壞要怎麼修：只修壞掉的部件（預設）、全部部件一起修、不修理</li>
+                        <li>艦隊上方這排按鈕統一大小、框線和底色</li>
+                        <li>齒輪打開的「艦隊設定」視窗重新排版</li>
+                        <li>飛空艇的常用配件換成玩家攻略推薦、乘載力內裝得上的組合，並標出幾級可以裝</li>
+                        <li>飛空艇加入乘載力判斷：配件超過該等級的上限時會變紅提醒，已存的船不會被改動</li>
+                    </ul>
                    <div class="u39" style="color: var(--accent-color);"><svg class="ic ic-calendar-days" aria-hidden="true"><use href="#i-calendar-days"/></svg> 2026/12/31　v2.6.6</div>
                     <ul class="u40">
                         <li>損壞顯示只留兩種：派出後這趟回港會損壞的船是淡橘色底，回港後已損壞的船是紅色底</li>
@@ -5633,7 +5682,7 @@ window.icHtml = function (t) {
                             <option value="level_desc">等級 大→小</option>
                         </select>
                     </div>
-                    <button type="button" class="fleet-sort-set" id="doneSortBtn" title="已回港的排序設定" aria-label="已回港的排序設定" aria-haspopup="dialog"><svg class="ic ic-settings" aria-hidden="true"><use href="#i-settings"/></svg></button>
+                    <button type="button" class="fleet-sort-set" id="doneSortBtn" title="艦隊設定" aria-label="艦隊設定" aria-haspopup="dialog"><svg class="ic ic-settings" aria-hidden="true"><use href="#i-settings"/></svg></button>
                 </div>
                 </div>
             </div>
@@ -6004,7 +6053,7 @@ window.icHtml = function (t) {
         <div id="panelStock" role="tabpanel" aria-labelledby="tabStock" style="display:none;">
             <div class="stk-head">
                 <h2>庫存管理</h2>
-                <p>船出發時會自動扣青磷水，回港時扣耐久（和遊戲一樣）；部件耐久歸零的船再出發時，會自動扣除魔導機械修理材料，耐久恢復 100%。在遊戲裡先修好、還沒出發的船，可以按「修理」手動扣材料。「今天」只算今天回港、可以再派出的船。</p>
+                <p>船出發時會自動扣青磷水，回港時扣耐久（和遊戲一樣）；部件耐久歸零的船再出發時，會照艦隊齒輪裡的設定修理並扣除魔導機械修理材料。在遊戲裡先修好、還沒出發的船，可以按「修理」手動扣材料。「今天」只算今天回港、可以再派出的船。</p>
             </div>
             <div class="stk-layout">
                 <div class="stk-main"><div id="stkGroups" class="stk-groups"></div></div>
@@ -6144,6 +6193,7 @@ window.icHtml = function (t) {
             <div class="sub-part-item"><label for="cfg-part-bow">船首</label><select id="cfg-part-bow"></select><span class="cfg-dur"><input type="number" id="cfg-dur-bow" min="0" max="100" step="1" inputmode="numeric" placeholder="耐久" aria-label="船首耐久"><span>%</span></span></div>
             <div class="sub-part-item"><label for="cfg-part-bridge">艦橋</label><select id="cfg-part-bridge"></select><span class="cfg-dur"><input type="number" id="cfg-dur-bridge" min="0" max="100" step="1" inputmode="numeric" placeholder="耐久" aria-label="艦橋耐久"><span>%</span></span></div>
         </div>
+        <div class="cfg-cap" id="cfg-cap" aria-live="polite" hidden></div>
 
         <div class="sub-modal-section-title">性能<span class="cfg-rt-note" title="等級低於 51 時，等級基礎值視為 0，只計算配件加成">依等級＋配件自動計算・51 級以下只算配件</span></div>
         <div class="sub-stat-grid">
@@ -6265,23 +6315,38 @@ window.icHtml = function (t) {
     <button type="button" class="cmp-del" id="cardMoreDelete" role="menuitem"><svg class="ic ic-trash-2" aria-hidden="true"><use href="#i-trash-2"/></svg> 刪除這艘船</button>
 </div>
 <div id="doneSortModal" role="dialog" aria-modal="true" aria-labelledby="doneSortTitle" class="sub-modal-overlay">
-    <div class="sub-modal-box" style="width:360px;" data-stop-click>
+    <div class="sub-modal-box" tabindex="-1" data-stop-click>
         <div class="sub-modal-title">
-            <span id="doneSortTitle">已回港的排序</span>
+            <span id="doneSortTitle">艦隊設定</span>
             <button type="button" class="sub-modal-close" id="doneSortClose" aria-label="關閉"><svg class="ic ic-x" aria-hidden="true"><use href="#i-x"/></svg></button>
         </div>
-        <p class="ginv-hint" style="margin:0 0 10px;">「回港時間 近→遠」排序時，已回港的船會排在最前面，這裡決定它們彼此的順序。</p>
-        <div class="dsort-list" role="radiogroup" aria-label="排序依據" id="doneSortField">
-            <label><input type="radio" name="dsortF" value="name"><span>船艇名稱</span></label>
-            <label><input type="radio" name="dsortF" value="end"><span>回港時間</span></label>
-            <label><input type="radio" name="dsortF" value="level"><span>等級</span></label>
-            <label><input type="radio" name="dsortF" value="start"><span>出航時間</span></label>
-        </div>
-        <div class="dsort-dir" role="radiogroup" aria-label="順序" id="doneSortDir">
-            <label><input type="radio" name="dsortD" value="asc"><span id="dsortAsc"></span></label>
-            <label><input type="radio" name="dsortD" value="desc"><span id="dsortDesc"></span></label>
-        </div>
-        <p class="dsort-note" id="doneSortNote" hidden></p>
+        <section class="fs-sec">
+            <h3 class="fs-h">已回港的船名稱排序<button type="button" class="fs-i" aria-label="說明" aria-expanded="false" aria-controls="fsHintSort"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button></h3>
+            <p class="fs-hint" id="fsHintSort" hidden>用「回港時間 近→遠」排序時，已回港的船排在最前面，這裡決定它們之間的順序。</p>
+            <div class="fs-row"><span class="fs-k" id="fsK1">排序</span>
+                <div class="fs-seg" role="radiogroup" aria-labelledby="fsK1" id="doneSortField">
+                    <label><input type="radio" name="dsortF" value="name"><span>船名</span></label>
+                    <label><input type="radio" name="dsortF" value="end"><span>回港時間</span></label>
+                    <label><input type="radio" name="dsortF" value="level"><span>等級</span></label>
+                    <label><input type="radio" name="dsortF" value="start"><span>出航時間</span></label>
+                </div></div>
+            <div class="fs-row"><span class="fs-k" id="fsK2">順序</span>
+                <div class="fs-seg even" role="radiogroup" aria-labelledby="fsK2" id="doneSortDir">
+                    <label><input type="radio" name="dsortD" value="asc"><span id="dsortAsc"></span></label>
+                    <label><input type="radio" name="dsortD" value="desc"><span id="dsortDesc"></span></label>
+                </div></div>
+            <p class="fs-note" id="doneSortNote" hidden></p>
+        </section>
+        <section class="fs-sec">
+            <h3 class="fs-h">再出發修理邏輯設定<button type="button" class="fs-i" aria-label="說明" aria-expanded="false" aria-controls="fsHintRepair"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button></h3>
+            <p class="fs-hint" id="fsHintRepair" hidden>只修壞的：只修耐久歸零的部件。<br>全部一起修：有部件歸零時，其他沒滿的也一起修。<br>不修理：不扣材料，耐久留在 0。</p>
+            <div class="fs-row"><span class="fs-k" id="fsK3">修理</span>
+                <div class="fs-seg even" role="radiogroup" aria-labelledby="fsK3" id="repairModeList">
+                    <label><input type="radio" name="repairMode" value="broken"><span>只修壞的</span></label>
+                    <label><input type="radio" name="repairMode" value="all"><span>全部一起修</span></label>
+                    <label><input type="radio" name="repairMode" value="none"><span>不修理</span></label>
+                </div></div>
+        </section>
         <div class="sub-modal-actions">
             <button type="button" class="btn-top" id="doneSortOk" style="background:var(--accent-color); color:#fff; border-color:var(--accent-color);">完成</button>
         </div>
@@ -6316,7 +6381,7 @@ window.icHtml = function (t) {
             <div class="ginv-head">庫存 <span>（留空＝不追蹤）</span></div>
             <label class="ginv-field"><span>青磷水</span><input type="number" min="0" step="1" inputmode="numeric" class="edit-input" id="groupInvTank" placeholder="未設定" data-on-keydown="a92"><em>桶</em></label>
             <label class="ginv-field"><span>魔導機械修理材料</span><input type="number" min="0" step="1" inputmode="numeric" class="edit-input" id="groupInvRepair" placeholder="未設定" data-on-keydown="a92"><em>個</em></label>
-            <p class="ginv-hint">從這個網站出發（含再出發、截圖判斷為新的一趟）會自動扣掉這趟的青磷水；耐久歸零的船再出發時會自動扣除修理材料。在遊戲裡先修好、還沒出發的船，可以按「修理」手動扣。</p>
+            <p class="ginv-hint">從這個網站出發（含再出發、截圖判斷為新的一趟）會自動扣掉這趟的青磷水；耐久歸零的船再出發時，會照艦隊齒輪裡的設定修理並扣材料。在遊戲裡先修好、還沒出發的船，可以按「修理」手動扣。</p>
         </div>
         <div class="sub-modal-actions">
             <button type="button" class="btn-top" data-on-click="a91">取消</button>
@@ -7006,7 +7071,7 @@ window.showConfirm = showConfirm;
         { d: '#tabStock', m: ['#mobNavStock', '#mobNavMore'], t: '庫存管理', x: '每個群組的青磷水、修理材料都在這裡管理。補貨後在這裡加數量，出發會自動扣。', mx: '每個群組的青磷水、修理材料都在這裡管理。手機版在下方「更多」→「庫存」。補貨後在這裡加數量，出發會自動扣。' },
         { d: '#groupInvBar', m: '#groupInvBar', fleet: true, t: '艦隊提醒', x: '今天青磷水不足、修理材料不足、建議補貨、待修理的船，都會顯示在這一列。' },
         { d: '#timerList .timer-card .btn-config', m: ['#timerList .timer-card .btn-config', '#timerList .timer-card .card-more-btn'], fleet: true, t: '配件耐久', x: '在船卡的「船艇設定」裡，可以填四個部位目前的耐久。之後每趟回港會自動扣，壞掉時再出發會自動扣修理材料。' },
-        { d: '#doneSortBtn', m: '#doneSortBtn', fleet: true, t: '已回港排序', x: '點這裡可以另外設定已回港的船怎麼排：船艇名稱、最早回港、等級或出航時間。' },
+        { d: '#doneSortBtn', m: '#doneSortBtn', fleet: true, t: '艦隊設定', x: '設定已回港的船怎麼排，以及再出發時損壞的部件怎麼修。' },
         { d: '.rail-btn[data-view="content_log"]', m: ['#mobNavTools', '#mobNavMore'], t: '船艇日誌', x: '出發、升級、換配件、補貨、修理都會自動記錄。', mx: '出發、升級、換配件、補貨、修理都會自動記錄。手機版在「工具」→「船艇日誌」（工具在下方「更多」裡）。' },
         { d: '#deskRail', m: '#mobileBottomNav', t: '自己排順序', x: '按住拖曳就能調整按鈕順序。桌機左側工具列還可以加自訂分隔線。' }
     ];
@@ -8407,6 +8472,22 @@ window.showConfirm = showConfirm;
 
     function createEmptyParts() { return { hull: "", stern: "", bow: "", bridge: "" }; }
 
+    // ── 飛空艇乘載力：四個部位的重量合計不能超過該等級的上限（遊戲裡超過就裝不上）──
+    // 只判斷和提醒，不改船的存檔；沒填等級時用最高等級的上限。潛水艇回傳 null
+    function partCapOf(k, code) { const row = code && (PARTS[k] || []).find(r => PART_CODE_TO_GRADE[r[0]] === code); return row ? row[7] || 0 : 0; }
+    function shipCap(level, parts) {
+        if (!SHIP_IS_AIR) return null;
+        const lv = parseInt(subClampLevel(String(level ?? '')), 10), known = SUB_CAP[lv] != null;
+        const max = known ? SUB_CAP[lv] : SUB_CAP[SUB_LV_MAX];
+        const used = PART_KEYS.reduce((n, k) => n + partCapOf(k, (parts || {})[k]), 0);
+        return { lv: known ? lv : SUB_LV_MAX, used, max, over: Math.max(0, used - max) };
+    }
+    const shipCapTip = c => c.over ? `超過乘載力 ${c.over}：${c.lv} 級上限 ${c.max}，這組配件 ${c.used}，遊戲裡裝不上` : `乘載力：這組配件 ${c.used}，${c.lv} 級上限 ${c.max}`;
+    function capBadgeHtml(level, parts, compact) {
+        const c = shipCap(level, parts); if (!c) return '';
+        return `<span class="gp-stat-badge${c.over ? ' cap-over' : ''}" title="${shipCapTip(c)}"><span class="gp-stat-badge-label">${compact ? '乘載' : '乘載力'}</span><span class="gp-stat-badge-val">${c.used}/${c.max}</span>${c.over && !compact ? `${IC('triangle-alert')}<span>超過 ${c.over}</span>` : ''}</span>`;
+    }
+
     // 新增船艇（手動新增／OCR 辨識新船）時，四個部位配件預設為等第 1
     function createDefaultNewShipParts() { return { hull: "1", stern: "1", bow: "1", bridge: "1" }; }
 
@@ -8417,6 +8498,14 @@ window.showConfirm = showConfirm;
         PART_KEYS.forEach(key => { parts[key] = document.getElementById(`cfg-part-${key}`).value; });
         const stats = computeStats(level, parts);
         STAT_KEYS.forEach(key => { document.getElementById(`cfg-stat-${key}`).innerText = stats[key]; });
+        const cap = shipCap(level, parts), capEl = document.getElementById('cfg-cap');
+        if (capEl) {
+            capEl.hidden = !cap;
+            if (cap) {
+                capEl.classList.toggle('cap-over', !!cap.over);
+                capEl.innerHTML = `${cap.over ? IC('triangle-alert') + ' ' : ''}乘載力 <b>${cap.used}/${cap.max}</b>${cap.over ? `・超過 ${cap.over}，${cap.lv} 級裝不上` : ''}`;
+            }
+        }
     }
 
     // 產生配件選項含性能懸浮提示
@@ -8491,8 +8580,8 @@ window.showConfirm = showConfirm;
                     const col = diff > 0 ? '#5dba8a' : '#f78c6c';
                     diffHtml = `<span style="color:${col};font-size:11px;font-weight:700;margin-left:2px;">(${diff>0?'+':''}${diff})</span>`;
                 }
-                return `<span class="gp-stat-badge"><span class="gp-stat-badge-label">${statLabels[k]}</span><span class="gp-stat-badge-val">${base}</span>${diffHtml}</span>`;
-            }).join('');
+                return `<span class="gp-stat-badge"><span class="gp-stat-badge-label">${panel === 'sm' && SHIP_IS_AIR ? STAT_LABELS[k] : statLabels[k]}</span><span class="gp-stat-badge-val">${base}</span>${diffHtml}</span>`;
+            }).join('') + capBadgeHtml(level, Object.assign({}, fullParts, { [partKey]: hoveredGrade }), panel === 'sm');
         }
 
         PART_GRADES.forEach(g => {
@@ -8865,6 +8954,11 @@ window.showConfirm = showConfirm;
         return parts.length ? { state: sailing ? 'will' : 'broken', parts } : null;
     }
     const damageNames = dmg => dmg.parts.map(k => PART_NAME_ZH[k] || '').join('、');
+    // 航行中的說明：沒修就出發的部件本來就壞了，和「這趟回港後才會壞」分開講
+    function damageWillText(t, dmg) {
+        const now = shipBrokenParts(t), late = dmg.parts.filter(k => !now.includes(k)), n = a => damageNames({ parts: a });
+        return [now.length ? n(now) + '已損壞、還沒修理' : '', late.length ? n(late) + '這趟回港後會損壞' : ''].filter(Boolean).join('，');
+    }
     // 送出時記下這趟的耐久消耗（回港時才扣，和遊戲一樣），回傳日誌用的文字
     function shipDurApplyVoyage(t) {
         shipDurSettle(t);
@@ -8931,9 +9025,9 @@ window.showConfirm = showConfirm;
         let durTxt = '';
         if (dm != null && !opts?.noDurAlert) {
             const dmg = shipDamage(t);
-            durTxt = `耐久 ${dmg ? `<span class="dur-${dmg.state}">最低 ${dm.v}%・${damageNames(dmg)}${dmg.state === 'will' ? '這趟回港後會損壞' : '已損壞'}</span>` : `最低 ${dm.v}%`}`;
+            durTxt = `耐久 ${dmg ? `<span class="dur-${dmg.state}">最低 ${dm.v}%・${dmg.state === 'will' ? damageWillText(t, dmg) : damageNames(dmg) + '已損壞'}</span>` : `最低 ${dm.v}%`}`;
         }
-        if (partStr && t.showParts !== false) lines.push(`配件：${partStr}${durTxt ? '・' + durTxt : ''}`);
+        if (partStr && t.showParts !== false) { const c = shipCap(subPlanLevel(t), parts); lines.push(`配件：${partStr}${c && c.over ? `・<span class="cap-over" title="${shipCapTip(c)}">超過乘載力 ${c.used}/${c.max}</span>` : ''}${durTxt ? '・' + durTxt : ''}`); }
         else if (durTxt) lines.push(durTxt);
         if (hasAnyPart || hasLevel) {
             const stats = computeStats(t.level, parts);
@@ -8963,23 +9057,23 @@ window.showConfirm = showConfirm;
             da.hidden = !dmg;
             if (dmg) {
                 da.className = 'dur-alert dur-' + st;
-                da.innerHTML = `${IC('triangle-alert')} <span>${damageNames(dmg)}` + (st === 'will' ? '這趟回港後會損壞'
-                    : `已損壞・再出發時自動扣除材料${need ? `（修理材料 ${need.cost} 個）` : ''}${sh ? `<b class="dur-short">修理材料不足：需 ${sh.need}，剩 ${sh.have}</b>` : ''}`) + '</span>';
+                da.innerHTML = `${IC('triangle-alert')} <span>` + (st === 'will' ? damageWillText(t, dmg)
+                    : `${damageNames(dmg)}已損壞・${repairModeText()}${need ? `（修理材料 ${need.cost} 個）` : ''}${sh ? `<b class="dur-short">修理材料不足：需 ${sh.need}，剩 ${sh.have}</b>` : ''}`) + '</span>';
             }
         }
         const ldm = document.getElementById(`ldur-${id}`);
         if (ldm) {
             ldm.hidden = !dmg;
             if (dmg) {
-                const tip = damageNames(dmg) + (st === 'will' ? '這趟回港後會損壞'
-                    : `已損壞・再出發時自動扣除材料${need ? `（修理材料 ${need.cost} 個）` : ''}${sh ? `・修理材料不足：需 ${sh.need}，剩 ${sh.have}` : ''}`);
+                const tip = (st === 'will' ? damageWillText(t, dmg)
+                    : `${damageNames(dmg)}已損壞・${repairModeText()}${need ? `（修理材料 ${need.cost} 個）` : ''}${sh ? `・修理材料不足：需 ${sh.need}，剩 ${sh.have}` : ''}`);
                 ldm.className = `list-dur-mark dur-${st}${sh ? ' short' : ''}`;
                 ldm.innerHTML = IC(st === 'broken' ? 'wrench' : 'triangle-alert');
                 ldm.title = tip; ldm.setAttribute('role', 'img'); ldm.setAttribute('aria-label', tip);
             }
         }
         const lpi = document.getElementById(`lpartsin-${id}`);
-        if (lpi) { lpi.textContent = code; lpi.title = code ? `配件：${code}（${KIND.partNames.join('・')}）` : ''; }
+        if (lpi) { lpi.textContent = code; const c = code ? shipCap(subPlanLevel(t), parts) : null, over = !!(c && c.over); lpi.classList.toggle('cap-over', over); if (over) lpi.innerHTML = `${code} ${IC('triangle-alert')}`; lpi.title = code ? `配件：${code}（${KIND.partNames.join('・')}）${over ? '\n' + shipCapTip(c) : ''}` : ''; }
         applyNameDisplay(t);
     }
     // 船名旁的顯示設定：等級、配件、備註（每艘船各自設定）
@@ -9408,46 +9502,48 @@ window.showConfirm = showConfirm;
         });
         applyListOrder();
     })();
+    let _flEnd = null;
     window.setFleetLayout = function (m) {
-        const want = m === 'list' ? 'list' : 'card', list = document.getElementById('timerList');
+        const want = m === 'list' ? 'list' : 'card', list = document.getElementById('timerList'), head = document.getElementById('timerListHead');
         const cur = list && list.classList.contains('list-mode') ? 'list' : 'card';
+        if (!list || cur === want) return;
         const apply = () => {
             try { localStorage.setItem('sub_fleet_layout', want); } catch (e) {}
-            document.querySelectorAll('#timerList .timer-card.expanded').forEach(c => c.classList.remove('expanded'));
+            list.querySelectorAll('.timer-card.expanded').forEach(c => c.classList.remove('expanded'));
             applyFleetLayout();
         };
         let reduce = false; try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
-        if (!list || cur === want || reduce) return apply();
-        if (document.startViewTransition) {
-            // 畫面上看得到的船：從卡片位置變形到條列位置（或反過來）
-            const vh = innerHeight, picked = [];
-            for (const c of list.querySelectorAll('.timer-card')) {
-                if (picked.length >= 48) break;
-                if (!c.offsetParent) continue;
-                const r = c.getBoundingClientRect();
-                if (r.bottom < -40 || r.top > vh + 40) continue;
-                picked.push(c);
-            }
-            picked.forEach((c, i) => { c.style.viewTransitionName = 'flc' + i; c.style.viewTransitionClass = 'fl-card'; });
-            document.documentElement.classList.add('fl-vt');
-            const done = () => {
-                picked.forEach(c => { c.style.viewTransitionName = ''; c.style.viewTransitionClass = ''; });
-                document.documentElement.classList.remove('fl-vt');
-            };
-            let t = null;
-            try { t = document.startViewTransition(apply); } catch (e) { apply(); }
-            if (t && t.finished) t.finished.then(done, done); else done();
-            return;
-        }
-        // 不支援的瀏覽器：淡入
+        if (reduce || !list.animate) return apply();
+        // 每艘船從原本的位置滑到新位置，舊的樣子淡出、新的樣子淡入。
+        // 只處理畫面上看得到的船，而且只動位移和透明度（交給顯示卡），船多也不會卡
+        const vh = innerHeight, EASE = getComputedStyle(document.documentElement).getPropertyValue('--ease-smooth-out').trim() || 'ease-out', MOVE = { duration: 420, easing: 'cubic-bezier(.22,.8,.24,1)', fill: 'backwards' };
+        const see = () => { const o = []; for (const c of list.children) { if (!c.offsetParent) continue; const r = c.getBoundingClientRect(); if (r.bottom > -40 && r.top < vh + 40) o.push([c, r]); else if (r.top > vh + 40 && o.length) break; } return o; };
+        const before = new Map(see());
+        if (_flEnd) _flEnd();
+        const ghost = document.createElement('div');
+        ghost.id = 'timerList'; ghost.className = 'timer-list fl-ghost' + (cur === 'list' ? ' list-mode' : ''); ghost.inert = true; ghost.setAttribute('aria-hidden', 'true');
+        before.forEach((r, c) => { const g = c.cloneNode(true); g.style.setProperty('width', r.width + 'px', 'important'); g.style.setProperty('height', r.height + 'px', 'important'); const s = c.querySelectorAll('select'); g.querySelectorAll('select').forEach((e, i) => { e.selectedIndex = s[i].selectedIndex; }); before.get(c).g = g; ghost.appendChild(g); });
         apply();
-        [list, document.getElementById('timerListHead')].forEach(el => {
-            if (!el) return;
-            el.classList.remove('fl-anim'); void el.offsetWidth; el.classList.add('fl-anim');
-            setTimeout(() => el.classList.remove('fl-anim'), 450);
+        list.after(ghost);
+        const after = see(), seen = new Map(after), o = ghost.getBoundingClientRect(), anims = [];
+        before.forEach((a, c) => { if (!seen.has(c)) seen.set(c, c.getBoundingClientRect()); });
+        seen.forEach((b, c) => {
+            const a = before.get(c);
+            if (!a) { anims.push(c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 80, easing: EASE, fill: 'backwards' })); return; }
+            const dx = a.left - b.left, dy = a.top - b.top;
+            anims.push(c.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], MOVE), c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 80, easing: EASE, fill: 'backwards' }));
+            if (a.g) {
+                a.g.style.left = (a.left - o.left) + 'px'; a.g.style.top = (a.top - o.top) + 'px';
+                anims.push(a.g.animate([{ translate: '0px 0px' }, { translate: `${-dx}px ${-dy}px` }], { ...MOVE, fill: 'both' }), a.g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: EASE, fill: 'both' }));
+            }
         });
+        if (head && want === 'list') anims.push(head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: EASE }));
+        const end = _flEnd = () => { if (_flEnd !== end) return; _flEnd = null; anims.forEach(x => x.cancel()); ghost.remove(); };
+        setTimeout(end, 440);
     };
     applyFleetLayout();
+    // 工具列按鈕用滑鼠或手指按完就放掉焦點：之後按鍵盤（例如截圖快捷鍵）才不會冒出焦點框；用鍵盤操作時焦點框照常顯示
+    document.querySelector('.fleet-toolbar-right')?.addEventListener('click', e => { if (e.detail > 0) e.target.closest('button')?.blur(); });
     // 條列（窄畫面）：點一下整列展開／收合
     document.getElementById('timerList')?.addEventListener('click', e => {
         const list = e.currentTarget;
@@ -9574,19 +9670,36 @@ window.showConfirm = showConfirm;
             return sum + (row && row[8] ? row[8] : 0);
         }, 0);
     }
-    // 已損壞（耐久 0）的部件：要修理哪些、要多少材料
-    function shipRepairNeed(t) {
-        if (!t.dur) return null;
-        const p = t.parts || {}, parts = [];
-        let cost = 0;
-        const d = shipDurNow(t);
-        PART_KEYS.forEach(k => {
-            const v = d[k]; if (v == null || v > 0) return;
-            parts.push(k);
+    // 再出發時有部件損壞怎麼修（齒輪設定）：broken＝只修壞掉的（預設）、all＝全部部件一起修、none＝不修理
+    const REPAIR_MODE_KEY = 'sub_repair_mode';
+    const REPAIR_MODES = { broken: '只修壞掉的部件', all: '全部部件一起修', none: '不修理' };
+    function repairMode() { let v = null; try { v = localStorage.getItem(REPAIR_MODE_KEY); } catch (e) {} return v === 'all' || v === 'none' ? v : 'broken'; }
+    function repairModeSave(v) {
+        try { if (v === 'all' || v === 'none') localStorage.setItem(REPAIR_MODE_KEY, v); else localStorage.removeItem(REPAIR_MODE_KEY); } catch (e) {}
+        window.SubSync?.changed();
+        repairModeRefresh();
+    }
+    function repairModeRefresh() {
+        doneSortBtnSync();
+        getActiveTimers().forEach(t => updateConfigSummary(t.id));
+        renderGroupInvBar(true); renderStockPanel();
+        document.querySelectorAll('input[name="repairMode"]').forEach(i => { i.checked = i.value === repairMode(); });
+    }
+    const repairModeText = () => ({ broken: '再出發時自動扣除材料', all: '再出發時全部部件一起修', none: '再出發時不修理' })[repairMode()];
+    // 現在已經損壞（耐久 0）的部件；d 可以指定要看哪一份耐久
+    function shipBrokenParts(t, d = shipDurNow(t)) { return d ? PART_KEYS.filter(k => d[k] != null && durUnits(d[k]) <= 0) : []; }
+    // 再出發時要修哪些部件、要多少材料（依齒輪設定）；沒有損壞或設定不修理＝null
+    // 全部一起修：耐久已滿的不用修；沒填耐久的部件也算材料，但不會幫它填上耐久
+    function shipRepairNeed(t, d = shipDurNow(t)) {
+        const mode = repairMode(), broken = shipBrokenParts(t, d);
+        if (!broken.length || mode === 'none') return null;
+        const p = t.parts || {};
+        const parts = mode === 'all' ? PART_KEYS.filter(k => broken.includes(k) || (d[k] != null ? durUnits(d[k]) < DUR_FULL : p[k])) : broken;
+        const cost = parts.reduce((sum, k) => {
             const row = p[k] && (PARTS[k] || []).find(r => PART_CODE_TO_GRADE[r[0]] === p[k]);
-            cost += row && row[8] ? row[8] : 0;
-        });
-        return parts.length ? { parts, cost } : null;
+            return sum + (row && row[8] ? row[8] : 0);
+        }, 0);
+        return { parts, cost };
     }
     // 群組的魔導機械修理材料夠不夠修這次要修的部件（沒追蹤＝不判斷）
     function repairStockShort(t, extraUsed = 0) {
@@ -9595,10 +9708,10 @@ window.showConfirm = showConfirm;
         const have = inv.repair - extraUsed;
         return have < need.cost ? { need: need.cost, have: Math.max(0, have) } : null;
     }
-    // 出發前自動修理損壞的部件：耐久回到 100%，扣群組的魔導機械修理材料，回傳日誌文字
+    // 出發前依齒輪設定自動修理：耐久回到 100%，扣群組的魔導機械修理材料，回傳日誌文字
     function shipAutoRepair(t) {
         const need = shipRepairNeed(t); if (!need) return '';
-        need.parts.forEach(k => { t.dur[k] = 100; });
+        need.parts.forEach(k => { if (t.dur[k] != null) t.dur[k] = 100; });
         const inv = groupInv[groupOf(t)];
         let tail = '';
         if (inv && inv.repair != null) {
@@ -9650,7 +9763,7 @@ window.showConfirm = showConfirm;
         // 損壞待修（不分有沒有追蹤庫存）
         const scope = activeGroup === GROUP_ALL ? savedTimers : savedTimers.filter(t => groupOf(t) === activeGroup);
         const broken = scope.filter(t => shipDamage(t)?.state === 'broken'), brokeShort = broken.filter(t => repairStockShort(t));
-        const fixHtml = broken.length ? `<span class="ginv-item bad" title="${escAttr(broken.map(t => t.name).join('、'))}">待修理 <b>${broken.length}</b> 艘${brokeShort.length ? `・修理材料不足 <b>${escapeHtml(brokeShort.map(t => t.name).join('、'))}</b>` : '・再出發時自動扣除材料'}</span>` : '';
+        const fixHtml = broken.length ? `<span class="ginv-item bad" title="${escAttr(broken.map(t => t.name).join('、'))}">待修理 <b>${broken.length}</b> 艘${brokeShort.length ? `・修理材料不足 <b>${escapeHtml(brokeShort.map(t => t.name).join('、'))}</b>` : '・' + repairModeText()}</span>` : '';
         if (activeGroup === GROUP_ALL) {
             const gs = allGroupNames().filter(g => groupInv[g]);
             if (gs.length || fixHtml) {
@@ -9735,7 +9848,7 @@ window.showConfirm = showConfirm;
             const c = shipRepairCost(t);
             const dm = shipDurMin(t);
             const dmg = shipDamage(t);
-            const durTxt = dm == null ? '' : `<small${dmg ? ` class="dur-${dmg.state}"` : ''}>耐久最低 ${dm.v}%${!dmg ? '' : dmg.state === 'will' ? '・這趟回港後會損壞' : '・已損壞'}</small>`;
+            const durTxt = dm == null ? '' : `<small${dmg ? ` class="dur-${dmg.state}"` : ''}>耐久最低 ${dm.v}%${!dmg ? '' : dmg.state === 'will' && !shipBrokenParts(t).length ? '・這趟回港後會損壞' : '・已損壞'}</small>`;
             return `<label class="repair-row${c ? '' : ' off'}"><input type="checkbox" value="${escAttr(t.id)}"${c ? '' : ' disabled'}><span>${escapeHtml(t.name)} ${durTxt}</span><span>${c ? c + ' 個' : '未設定配件'}</span></label>`;
         }).join('') : '<div class="repair-row off">這個群組沒有船</div>';
         repairUpdateSum();
@@ -10040,8 +10153,8 @@ window.showConfirm = showConfirm;
         h += `<section class="ss-card"><h3>待修理<span class="ss-count">${broken.length}</span></h3>`;
         h += broken.length ? '<ul class="ss-list">' + broken.map(t => {
             const need = shipRepairNeed(t), sh = repairStockShort(t);
-            return `<li><button type="button" class="ss-ship${sh ? ' bad' : ''}" data-ss-ship="${escAttr(t.id)}" title="到艦隊頁查看這艘船"><b>${escapeHtml(t.name)}</b><small>${escapeHtml(groupOf(t))}・${need.parts.map(k => PART_NAME_ZH[k]).join('、')}・材料 ${need.cost}${sh ? `（剩 ${sh.have}）` : ''}</small></button></li>`;
-        }).join('') + '</ul><p class="ss-note">再出發時自動扣除材料</p>' : '<p class="ss-empty">沒有損壞的船</p>';
+            return `<li><button type="button" class="ss-ship${sh ? ' bad' : ''}" data-ss-ship="${escAttr(t.id)}" title="到艦隊頁查看這艘船"><b>${escapeHtml(t.name)}</b><small>${escapeHtml(groupOf(t))}・${damageNames(shipDamage(t))}${need ? `・材料 ${need.cost}` : ''}${sh ? `（剩 ${sh.have}）` : ''}</small></button></li>`;
+        }).join('') + '</ul><p class="ss-note">' + repairModeText() + '</p>' : '<p class="ss-empty">沒有損壞的船</p>';
         h += '</section>';
         // 水位設定
         h += `<section class="ss-card"><h3>庫存設定<small>所有群組共用</small></h3>
@@ -10352,29 +10465,40 @@ window.showConfirm = showConfirm;
     }
     function doneSortBtnSync() {
         const v = doneSortGet(), b = document.getElementById('doneSortBtn'); if (!b) return;
-        const custom = !(v.f === 'name' && v.d === 'asc');
+        const rm = repairMode(), custom = !(v.f === 'name' && v.d === 'asc') || rm !== 'broken';
         b.classList.toggle('custom', custom);
-        b.title = `已回港的排序：${{ name: '船艇名稱', end: '回港時間', level: '等級', start: '出航時間' }[v.f]}（${DONE_SORT_LABEL[v.f][v.d === 'desc' ? 1 : 0]}）`;
+        b.title = `已回港的排序：${{ name: '船艇名稱', end: '回港時間', level: '等級', start: '出航時間' }[v.f]}（${DONE_SORT_LABEL[v.f][v.d === 'desc' ? 1 : 0]}）\n再出發時損壞：${REPAIR_MODES[rm]}`;
     }
     function doneSortRenderModal() {
         const v = doneSortGet();
         document.querySelectorAll('input[name="dsortF"]').forEach(i => { i.checked = i.value === v.f; });
         document.querySelectorAll('input[name="dsortD"]').forEach(i => { i.checked = i.value === v.d; });
+        document.querySelectorAll('input[name="repairMode"]').forEach(i => { i.checked = i.value === repairMode(); });
         document.getElementById('dsortAsc').textContent = DONE_SORT_LABEL[v.f][0];
         document.getElementById('dsortDesc').textContent = DONE_SORT_LABEL[v.f][1];
         const note = document.getElementById('doneSortNote'), cur = document.getElementById('sortSelect').value;
         note.hidden = cur === 'time_asc';
-        if (cur !== 'time_asc') note.textContent = `目前的排序是「${document.getElementById('sortSelect').selectedOptions[0].textContent}」，已回港的船不會分開排，切到「回港時間 近→遠」才會套用。`;
+        if (cur !== 'time_asc') note.textContent = '艦隊要用「回港時間 近→遠」排序才會套用';
     }
-    function doneSortOpen() { doneSortRenderModal(); document.getElementById('doneSortModal').style.display = 'flex'; document.querySelector('input[name="dsortF"]:checked')?.focus(); }
-    function doneSortClose() { document.getElementById('doneSortModal').style.display = 'none'; document.getElementById('doneSortBtn')?.focus(); }
+    function doneSortOpen(e) {
+        doneSortRenderModal();
+        const m = document.getElementById('doneSortModal'); m.style.display = 'flex';
+        m.querySelectorAll('.fs-i').forEach(b => { b.setAttribute('aria-expanded', 'false'); document.getElementById(b.getAttribute('aria-controls')).hidden = true; });
+        // 用滑鼠或手指打開時不在選項上顯示焦點框
+        (e && e.detail > 0 ? m.querySelector('.sub-modal-box') : m.querySelector('input[name="dsortF"]:checked'))?.focus();
+    }
+    function doneSortClose(e) { document.getElementById('doneSortModal').style.display = 'none'; if (!(e && e.detail > 0)) document.getElementById('doneSortBtn')?.focus(); }
     document.addEventListener('DOMContentLoaded', () => {
         const m = document.getElementById('doneSortModal'); if (!m) return;
         document.getElementById('doneSortBtn').addEventListener('click', doneSortOpen);
         ['doneSortClose', 'doneSortOk'].forEach(id => document.getElementById(id).addEventListener('click', doneSortClose));
-        m.addEventListener('click', e => { if (e.target === m) doneSortClose(); });
+        m.addEventListener('click', e => { if (e.target === m) doneSortClose(e); });
+        m.querySelectorAll('.fs-i').forEach(b => b.addEventListener('click', () => {
+            const h = document.getElementById(b.getAttribute('aria-controls')); h.hidden = !h.hidden; b.setAttribute('aria-expanded', String(!h.hidden));
+        }));
         m.addEventListener('keydown', e => { if (e.key === 'Escape') doneSortClose(); });
         m.addEventListener('change', e => {
+            if (e.target.name === 'repairMode') { repairModeSave(e.target.value); return; }
             const v = doneSortGet();
             if (e.target.name === 'dsortF') { v.f = e.target.value; v.d = e.target.value === 'level' ? 'desc' : 'asc'; }
             else if (e.target.name === 'dsortD') v.d = e.target.value;
@@ -10382,7 +10506,8 @@ window.showConfirm = showConfirm;
         });
         doneSortBtnSync();
     });
-    window.addEventListener('cloudDataLoaded', () => { doneSortBtnSync(); });
+    window.addEventListener('cloudDataLoaded', () => { doneSortBtnSync(); repairModeRefresh(); });
+    window.addEventListener('storage', e => { if (e.key === REPAIR_MODE_KEY) repairModeRefresh(); });
 
     // 卡片依目前排序重新排列（船剛回港或建立已回港的卡片時用；合併成一次，不會每張卡各排一次）
     let _resortQueued = false;
@@ -11122,7 +11247,7 @@ window.showConfirm = showConfirm;
         if (badgeEl) {
             badgeEl.innerHTML = STAT_KEYS.map(k =>
                 `<span class="gp-stat-badge"><span class="gp-stat-badge-label">${statLabels[k]}</span><span class="gp-stat-badge-val">${stats[k]}</span></span>`
-            ).join('');
+            ).join('') + capBadgeHtml(document.getElementById('gpLevel').value, gpCurrentParts());
         }
 
         gpRenderDiff(stats);
@@ -12362,7 +12487,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         const lv = parseInt(t.level, 10) || '';
         const enter = _smPanelShip !== t.id; _smPanelShip = t.id;
         return `<div class="sm-ship-panel${enter ? ' sm-sp-enter' : ''}">
-            <div id="smStatBadges" class="sm-sp-stats">${smStatBadgesHtml(st)}</div>
+            <div id="smStatBadges" class="sm-sp-stats">${smStatBadgesHtml(st)}${capBadgeHtml(t.level, t.parts, true)}</div>
             <div class="rp-parts-grid">${PART_KEYS.map(k => `<div class="rp-field"><label>${PART_LABELS[k]}</label><div class="part-sel-wrap" id="sm-part-${k}-wrap" data-partkey="${k}" data-panel="sm"></div></div>`).join('')}</div>
             <div class="sm-sp-top">
                 <div class="sm-sp-lv"><label for="smLevel">等級</label><div class="num-spinner"><input type="text" inputmode="numeric" id="smLevel" value="${lv}" placeholder="1-${SUB_LV_MAX}"><div class="num-spinner-btns"><button type="button" data-lv="1" title="增加" aria-label="增加">▲</button><button type="button" data-lv="-1" title="減少" aria-label="減少">▼</button></div></div></div>
@@ -12415,7 +12540,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             PART_KEYS.forEach(k => { parts[k] = getPartVal(k, 'sm'); });
             const cur = Object.assign(createEmptyParts(), t.parts || {});
             if (PART_KEYS.some(k => (cur[k] || '') !== parts[k])) smShipApply(t, null, parts);
-            else { const el = document.getElementById('smStatBadges'); if (el) el.innerHTML = smStatBadgesHtml(computeStats(t.level, cur)); }
+            else { const el = document.getElementById('smStatBadges'); if (el) el.innerHTML = smStatBadgesHtml(computeStats(t.level, cur)) + capBadgeHtml(t.level, cur, true); }
         });
         PART_KEYS.forEach(k => setPartVal(k, 'sm', (t.parts || {})[k] || ''));
         const pw = document.getElementById('smPresetWrap');
@@ -12425,7 +12550,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             const badges = parts => {
                 const el = document.getElementById('smStatBadges'); if (!el) return;
                 const a = computeStats(t.level, cur), b = parts ? computeStats(t.level, parts) : a;
-                el.innerHTML = STAT_KEYS.map((k, i) => { const d = b[k] - a[k]; return `<span class="gp-stat-badge"><span class="gp-stat-badge-label">${STAT_LABELS_ARR[i]}</span><span class="gp-stat-badge-val">${a[k]}</span>${d ? `<span style="color:${d > 0 ? '#5dba8a' : '#f78c6c'};font-size:11px;font-weight:700;margin-left:2px;">(${d > 0 ? '+' : ''}${d})</span>` : ''}</span>`; }).join('');
+                el.innerHTML = STAT_KEYS.map((k, i) => { const d = b[k] - a[k]; return `<span class="gp-stat-badge"><span class="gp-stat-badge-label">${SHIP_IS_AIR ? STAT_LABELS[k] : STAT_LABELS_ARR[i]}</span><span class="gp-stat-badge-val">${a[k]}</span>${d ? `<span style="color:${d > 0 ? '#5dba8a' : '#f78c6c'};font-size:11px;font-weight:700;margin-left:2px;">(${d > 0 ? '+' : ''}${d})</span>` : ''}</span>`; }).join('') + capBadgeHtml(t.level, parts || cur, true);
             };
             const partsOf = v => { const pr = gpPresetParts(v); if (!pr) return null; const o = createEmptyParts(); PART_KEYS.forEach(k => { o[k] = pr[k] || ''; }); return o; };
             let kb = -1;
@@ -12435,7 +12560,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
                 if (!on) { opts.forEach(o => o.classList.remove('kb-active')); badges(null); }
                 else { kb = Math.max(0, opts.findIndex(o => o.classList.contains('selected'))); }
             };
-            const pick = o => { const parts = partsOf(o.dataset.val); setOpen(false); if (!parts) return; smShipApply(t, null, parts); showToast(`已套用 ${gpPartsCode(parts)}`); };
+            const pick = o => { const parts = partsOf(o.dataset.val); setOpen(false); if (!parts) return; smShipApply(t, null, parts); const c = shipCap(t.level, parts); showToast(`已套用 ${gpPartsCode(parts)}${c && c.over ? `，但${shipCapTip(c)}` : ''}`); };
             const mark = () => { opts.forEach((o, i) => o.classList.toggle('kb-active', i === kb)); const o = opts[kb]; if (o) { o.scrollIntoView({ block: 'nearest' }); badges(partsOf(o.dataset.val)); } };
             trig.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); setOpen(!pw.classList.contains('open')); });
             opts.forEach((o, i) => {
@@ -13233,7 +13358,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
             const statLabels = { explore: '探索性能', gather: '收集性能', speed: '巡航速度', range: '航行距離', favor: '恩惠' };
             badgeEl.innerHTML = STAT_KEYS.map(k =>
                 `<span class="gp-stat-badge"><span class="gp-stat-badge-label">${statLabels[k]}</span><span class="gp-stat-badge-val">${stats[k]}</span></span>`
-            ).join('');
+            ).join('') + capBadgeHtml(document.getElementById('rpLevel').value, Object.fromEntries(PART_KEYS.map(k => [k, getPartVal(k, 'rp')])));
         }
     }
 
@@ -13632,6 +13757,7 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         const rec = (i, acc) => {
             if (i === 4) {
                 if (acc[0] < needExp) return;
+                if (SHIP_IS_AIR) { const p = Object.fromEntries(PART_KEYS.map((k, j) => [k, combo[j]])); if (shipCap(Lp, p).over || PART_KEYS.some(k => partRankOf(k, p[k]) > Lp)) return; }
                 let ch = 0, cost = 0; PART_KEYS.forEach((k, j) => { if (combo[j] !== parts[k]) { ch++; cost += grades.indexOf(combo[j]); } });
                 const c = { combo: combo.slice(), s: { explore: acc[0], gather: acc[1], speed: acc[2], range: acc[3], favor: acc[4] }, ch, cost };
                 if (!best || c.ch < best.ch || (c.ch === best.ch && (c.s.range > best.s.range || (c.s.range === best.s.range && c.cost < best.cost)))) best = c;
@@ -14485,11 +14611,15 @@ const CRAFT_BASE = SUB_DATA.CRAFT_BASE;
         // 這趟回港時會損壞的部件（修理後的耐久扣掉這趟的消耗 ≤ 0）
         ok.forEach(({ t, plan }) => {
             if (!t.dur || plan.timed) return;
-            const loss = routeDurLoss(t, plan.r || t.lastRoute), need = shipRepairNeed(t);
-            const dn = shipDurNow(t), willBreak = PART_KEYS.filter(k => { const v = dn[k]; if (v == null || !loss[k]) return false; const cur = need && need.parts.includes(k) ? 100 : v; return cur * 300 - loss[k] <= 0; });
-            if (willBreak.length) { opts.notes = (opts.notes || []).slice(); opts.notes.push({ t: `${t.name}：這趟回港時 ${willBreak.map(k => PART_NAME_ZH[k]).join('、')} 會損壞，下次再出發會自動扣除修理材料`, warn: true }); }
+            const loss = routeDurLoss(t, plan.r || t.lastRoute), dn = durAfterPend(t), need = shipRepairNeed(t, dn), broken = shipBrokenParts(t, dn);
+            const willBreak = PART_KEYS.filter(k => { const v = dn[k]; if (v == null || !loss[k] || (!need && broken.includes(k))) return false; const cur = need && need.parts.includes(k) ? 100 : v; return cur * 300 - loss[k] <= 0; });
+            if (willBreak.length) { opts.notes = (opts.notes || []).slice(); opts.notes.push({ t: `${t.name}：這趟回港時 ${willBreak.map(k => PART_NAME_ZH[k]).join('、')} 會損壞`, warn: true }); }
         });
-        const fixList = ok.map(({ t }) => ({ t, need: shipRepairNeed(t) })).filter(x => x.need);
+        if (repairMode() === 'none') ok.forEach(({ t }) => {
+            const b = shipBrokenParts(t, durAfterPend(t)); if (!b.length) return;
+            opts.notes = (opts.notes || []).slice(); opts.notes.push({ t: `${t.name}：${damageNames({ parts: b })}已損壞，這次不修理`, warn: true });
+        });
+        const fixList = ok.map(({ t }) => ({ t, need: shipRepairNeed(t, durAfterPend(t)) })).filter(x => x.need);
         if (fixList.length) {
             opts.notes = (opts.notes || []).slice();
             const byG = {};
@@ -15675,7 +15805,7 @@ window.toggleUploadZone = function(btn) {
    ════════════════════════════════════════════════════════════ */
 (function () {
     const KEY = 'sub_sync_state';
-    const META = { groups: 'sub_groups', mapNodes: 'sub_map_nodes', craftParts: 'sub_craft_selected_parts', craftOwned: 'sub_craft_owned_map', links: 'sub_custom_links', presets: 'sub_gp_presets', groupInv: 'sub_group_inv', invLevel: 'sub_inv_level', tabOrder: 'sub_tab_order', railOrder: 'sub_rail_order', doneSort: 'sub_sort_done', rpLayout: 'sub_rp_layout' };
+    const META = { groups: 'sub_groups', mapNodes: 'sub_map_nodes', craftParts: 'sub_craft_selected_parts', craftOwned: 'sub_craft_owned_map', links: 'sub_custom_links', presets: 'sub_gp_presets', groupInv: 'sub_group_inv', invLevel: 'sub_inv_level', tabOrder: 'sub_tab_order', railOrder: 'sub_rail_order', doneSort: 'sub_sort_done', repairMode: 'sub_repair_mode', rpLayout: 'sub_rp_layout' };
     const LEGACY_KEYS = ['timers', 'groups', 'mapNodes', 'craftParts', 'craftOwned', 'links'];
     const TOMB_KEEP = 60 * 864e5;
     const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ':' + str.length; };
